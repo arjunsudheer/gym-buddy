@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -61,7 +61,6 @@ fun WorkoutCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeightExerciseCard(
     workout: WeightExercise,
@@ -80,11 +79,11 @@ fun WeightExerciseCard(
 
     val maxWeight = if (weightUnit == "lbs") 2000 else 907
     val weightInt = weight.toIntOrNull() ?: 0
-    val isWeightError = weight.isNotEmpty() && (weightInt > maxWeight || weightInt < 0 || (weight.startsWith("-") && weight.length > 1))
+    val isWeightError = weight.isNotEmpty() && (weightInt !in 0..maxWeight || (weight.startsWith("-") && weight.length > 1))
     val setsInt = sets.toIntOrNull() ?: 0
-    val isSetsError = sets.isNotEmpty() && (setsInt > 100 || setsInt < 0 || (sets.startsWith("-") && sets.length > 1))
+    val isSetsError = sets.isNotEmpty() && (setsInt !in 0..100 || (sets.startsWith("-") && sets.length > 1))
     val repsInt = reps.toIntOrNull() ?: 0
-    val isRepsError = reps.isNotEmpty() && (repsInt > 100 || repsInt < 0 || (reps.startsWith("-") && reps.length > 1))
+    val isRepsError = reps.isNotEmpty() && (repsInt !in 0..100 || (reps.startsWith("-") && reps.length > 1))
 
     LaunchedEffect(exerciseName, weight, weightUnit, sets, reps, notes) {
         if (!isWeightError && !isSetsError && !isRepsError) {

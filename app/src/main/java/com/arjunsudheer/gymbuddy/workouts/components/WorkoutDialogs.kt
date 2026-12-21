@@ -16,7 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExerciseModal(
     isRestDay: Boolean = false,
@@ -60,11 +59,11 @@ fun AddExerciseModal(
 
     val weightVal = weight.toIntOrNull() ?: 0
     val maxWeight = if (selectedWeightUnit == "lbs") 2000 else 907
-    val isWeightError = weight.isNotEmpty() && (weightVal > maxWeight || weightVal < 0 || (weight.startsWith("-") && weight.length > 1))
+    val isWeightError = weight.isNotEmpty() && (weightVal !in 0..maxWeight || (weight.startsWith("-") && weight.length > 1))
     val setsVal = sets.toIntOrNull() ?: 0
-    val isSetsError = sets.isNotEmpty() && (setsVal > 100 || setsVal < 0 || (sets.startsWith("-") && sets.length > 1))
+    val isSetsError = sets.isNotEmpty() && (setsVal !in 0..100 || (sets.startsWith("-") && sets.length > 1))
     val repsVal = reps.toIntOrNull() ?: 0
-    val isRepsError = reps.isNotEmpty() && (repsVal > 100 || repsVal < 0 || (reps.startsWith("-") && reps.length > 1))
+    val isRepsError = reps.isNotEmpty() && (repsVal !in 0..100 || (reps.startsWith("-") && reps.length > 1))
     
     val scrollState = rememberScrollState()
 

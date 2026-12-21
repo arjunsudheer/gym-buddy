@@ -2,9 +2,9 @@ package com.arjunsudheer.gymbuddy.navigation
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.createGraph
 import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
 import org.junit.Rule
 import org.junit.Test
@@ -44,8 +44,10 @@ class NavigationUITest {
         composeTestRule.setContent {
             GymbuddyTheme {
                 val navController = rememberNavController()
-                // Set a dummy graph to avoid "You must call setGraph() before calling getGraph()"
-                navController.graph = navController.createGraph(startDestination = "workouts") {
+                NavHost(
+                    navController = navController,
+                    startDestination = "workouts"
+                ) {
                     composable("workouts") {}
                     composable("settings") {}
                 }
@@ -62,7 +64,10 @@ class NavigationUITest {
         composeTestRule.setContent {
             GymbuddyTheme {
                 val navController = rememberNavController()
-                navController.graph = navController.createGraph(startDestination = "workouts") {
+                NavHost(
+                    navController = navController,
+                    startDestination = "workouts"
+                ) {
                     composable("workouts") {}
                     composable("settings") {}
                 }
