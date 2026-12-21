@@ -29,11 +29,13 @@ class NavigationUITest {
             }
         }
 
-        composeTestRule.onNodeWithText("S").assertIsDisplayed()
-        composeTestRule.onNodeWithText("M").assertIsDisplayed()
-        composeTestRule.onNodeWithText("T").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sunday").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sunday").performClick()
 
-        composeTestRule.onNodeWithText("M").performClick()
+        composeTestRule.onNodeWithText("Monday").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Tuesday").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Monday").performClick()
         assert(selectedDay == "Mon")
     }
 
