@@ -89,7 +89,13 @@ class WorkoutsViewModel(
         _showRestDayConfirmation.value = show
     }
 
-    fun addWorkout(exerciseName: String, weight: String, sets: String, reps: String) {
+    fun addWorkout(
+        exerciseName: String,
+        weight: String,
+        sets: String,
+        reps: String,
+        weightUnit: String = "lbs"
+    ) {
         viewModelScope.launch {
             val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
             workoutDao.insertWorkout(
@@ -97,6 +103,7 @@ class WorkoutsViewModel(
                     dayOfWeek = fullDay,
                     exerciseName = exerciseName,
                     weight = (weight.toIntOrNull() ?: 0).coerceAtLeast(0),
+                    weightUnit = weightUnit,
                     sets = (sets.toIntOrNull() ?: 0).coerceAtLeast(0),
                     reps = (reps.toIntOrNull() ?: 0).coerceAtLeast(0),
                     type = "WEIGHT"
@@ -154,6 +161,7 @@ class WorkoutsViewModel(
                     sets = exercise.sets,
                     reps = exercise.reps,
                     weight = exercise.weight,
+                    weightUnit = exercise.weightUnit,
                     notes = exercise.notes,
                     type = "WEIGHT"
                 )
@@ -177,7 +185,8 @@ class WorkoutsViewModel(
                 sets = sets,
                 reps = reps,
                 weight = weight,
-                notes = notes
+                notes = notes,
+                weightUnit = weightUnit
             )
         }
     }

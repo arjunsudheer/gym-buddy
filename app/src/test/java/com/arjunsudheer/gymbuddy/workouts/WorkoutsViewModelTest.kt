@@ -122,13 +122,14 @@ class WorkoutsViewModelTest {
     fun `addWorkout calls DAO insert with correct data`() = runTest {
         viewModel.selectDay("Mon")
         
-        viewModel.addWorkout("Squat", "100", "5", "5")
+        viewModel.addWorkout("Squat", "100", "5", "5", "kg")
         
         coVerify {
             workoutDao.insertWorkout(match {
                 it.exerciseName == "Squat" &&
                 it.dayOfWeek == "Monday" &&
                 it.weight == 100 &&
+                it.weightUnit == "kg" &&
                 it.sets == 5 &&
                 it.reps == 5 &&
                 it.type == "WEIGHT"

@@ -19,13 +19,14 @@ class WorkoutDialogsTest {
                     isRestDay = false,
                     weightUnit = "lbs",
                     onDismiss = {},
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Weight (lbs)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Weight").assertIsDisplayed()
+        composeTestRule.onNodeWithText("lbs").assertIsDisplayed()
     }
 
     @Test
@@ -36,13 +37,42 @@ class WorkoutDialogsTest {
                     isRestDay = false,
                     weightUnit = "kg",
                     onDismiss = {},
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Weight (kg)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Weight").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kg").assertIsDisplayed()
+    }
+
+    @Test
+    fun addExerciseModal_allowsChangingWeightUnitInline() {
+        var savedUnit = ""
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                AddExerciseModal(
+                    isRestDay = false,
+                    weightUnit = "lbs",
+                    onDismiss = {},
+                    onSave = { _, _, _, _, unit -> savedUnit = unit },
+                    onAddRestDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Exercise Name").performTextInput("Bench Press")
+        composeTestRule.onNodeWithText("Weight").performTextInput("60")
+        composeTestRule.onNodeWithText("Sets").performTextInput("3")
+        composeTestRule.onNodeWithText("Reps").performTextInput("10")
+
+        composeTestRule.onNodeWithText("lbs").performClick()
+        composeTestRule.onNodeWithText("kg").performClick()
+        composeTestRule.onNodeWithText("Save Exercise").performClick()
+
+        assert(savedUnit == "kg")
     }
 
     @Test
@@ -52,7 +82,7 @@ class WorkoutDialogsTest {
                 AddExerciseModal(
                     isRestDay = false,
                     onDismiss = {},
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -66,7 +96,7 @@ class WorkoutDialogsTest {
         composeTestRule.onNodeWithText("Save Exercise").assertIsNotEnabled()
 
         // Fill all fields
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextInput("60")
+        composeTestRule.onNodeWithText("Weight").performTextInput("60")
         composeTestRule.onNodeWithText("Sets").performTextInput("3")
         composeTestRule.onNodeWithText("Reps").performTextInput("10")
         
@@ -80,7 +110,7 @@ class WorkoutDialogsTest {
                 AddExerciseModal(
                     isRestDay = false,
                     onDismiss = {},
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -88,16 +118,16 @@ class WorkoutDialogsTest {
 
         // Fill fields with valid data first
         composeTestRule.onNodeWithText("Exercise Name").performTextInput("Bench Press")
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextInput("60")
+        composeTestRule.onNodeWithText("Weight").performTextInput("60")
         composeTestRule.onNodeWithText("Sets").performTextInput("3")
         composeTestRule.onNodeWithText("Reps").performTextInput("10")
         composeTestRule.onNodeWithText("Save Exercise").assertIsEnabled()
 
         // Test weight > 2000
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextReplacement("2001")
+        composeTestRule.onNodeWithText("Weight").performTextReplacement("2001")
         composeTestRule.onNodeWithText("Max weight is 2000").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save Exercise").assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextReplacement("60")
+        composeTestRule.onNodeWithText("Weight").performTextReplacement("60")
 
         // Test sets > 100
         composeTestRule.onNodeWithText("Sets").performTextReplacement("101")
@@ -118,7 +148,7 @@ class WorkoutDialogsTest {
                 AddExerciseModal(
                     isRestDay = false,
                     onDismiss = {},
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -126,16 +156,16 @@ class WorkoutDialogsTest {
 
         // Fill fields with valid data first
         composeTestRule.onNodeWithText("Exercise Name").performTextInput("Bench Press")
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextInput("60")
+        composeTestRule.onNodeWithText("Weight").performTextInput("60")
         composeTestRule.onNodeWithText("Sets").performTextInput("3")
         composeTestRule.onNodeWithText("Reps").performTextInput("10")
         composeTestRule.onNodeWithText("Save Exercise").assertIsEnabled()
 
         // Test weight negative
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextReplacement("-1")
+        composeTestRule.onNodeWithText("Weight").performTextReplacement("-1")
         composeTestRule.onNodeWithText("Must be positive").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save Exercise").assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Weight (lbs)").performTextReplacement("60")
+        composeTestRule.onNodeWithText("Weight").performTextReplacement("60")
 
         // Test sets negative
         composeTestRule.onNodeWithText("Sets").performTextReplacement("-5")

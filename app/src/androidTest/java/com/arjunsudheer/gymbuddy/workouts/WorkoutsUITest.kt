@@ -72,14 +72,16 @@ class WorkoutsUITest {
     fun addExerciseModal_canInputData() {
         var savedName = ""
         var savedWeight = ""
+        var savedUnit = ""
 
         composeTestRule.setContent {
             AddExerciseModal(
                 isRestDay = false,
                 onDismiss = {},
-                onSave = { name, weight, _, _ ->
+                onSave = { name, weight, _, _, unit ->
                     savedName = name
                     savedWeight = weight
+                    savedUnit = unit
                 },
                 onAddRestDay = {}
             )
@@ -87,10 +89,13 @@ class WorkoutsUITest {
 
         composeTestRule.onNodeWithText("Exercise Name").performTextInput("Deadlift")
         composeTestRule.onNodeWithText("Weight").performTextInput("100")
+        composeTestRule.onNodeWithText("Sets").performTextInput("3")
+        composeTestRule.onNodeWithText("Reps").performTextInput("5")
         
         composeTestRule.onNodeWithText("Save Exercise").performClick()
         
         assert(savedName == "Deadlift")
         assert(savedWeight == "100")
+        assert(savedUnit == "lbs")
     }
 }

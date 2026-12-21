@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,26 +52,28 @@ import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 fun WorkoutCard(
     exercise: Exercise,
     isExpanded: Boolean,
-    weightUnit: String = "lbs",
     onToggleExpand: () -> Unit,
     onUpdate: (Exercise) -> Unit
 ) {
     when (exercise) {
-        is WeightExercise -> WeightExerciseCard(exercise, isExpanded, weightUnit, onToggleExpand, onUpdate)
+        is WeightExercise -> WeightExerciseCard(exercise, isExpanded, onToggleExpand, onUpdate)
         is RestExercise -> RestExerciseCard(exercise)
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeightExerciseCard(
     workout: WeightExercise,
     isExpanded: Boolean,
-    weightUnit: String = "lbs",
     onToggleExpand: () -> Unit,
     onUpdate: (Exercise) -> Unit
 ) {
     var exerciseName by remember(workout.id, workout.name) { mutableStateOf(workout.name) }
     var weight by remember(workout.id, workout.weight) { mutableStateOf(workout.weight.toString()) }
+    var weightUnit by remember(workout.id, workout.weightUnit) { mutableStateOf(workout.weightUnit) }
+    var unitExpanded by remember { mutableStateOf(false) }
+    val weightUnitOptions = listOf("lbs", "kg")
     var sets by remember(workout.id, workout.sets) { mutableStateOf(workout.sets.toString()) }
     var reps by remember(workout.id, workout.reps) { mutableStateOf(workout.reps.toString()) }
     var notes by remember(workout.id, workout.notes) { mutableStateOf(workout.notes) }
@@ -78,16 +86,18 @@ fun WeightExerciseCard(
     val repsInt = reps.toIntOrNull() ?: 0
     val isRepsError = reps.isNotEmpty() && (repsInt > 100 || repsInt < 0 || (reps.startsWith("-") && reps.length > 1))
 
-    LaunchedEffect(exerciseName, weight, sets, reps, notes) {
+    LaunchedEffect(exerciseName, weight, weightUnit, sets, reps, notes) {
         if (!isWeightError && !isSetsError && !isRepsError) {
             val w = (weight.toIntOrNull() ?: workout.weight).coerceAtLeast(0)
             val s = (sets.toIntOrNull() ?: workout.sets).coerceAtLeast(0)
             val r = (reps.toIntOrNull() ?: workout.reps).coerceAtLeast(0)
-            if (exerciseName != workout.name || w != workout.weight || 
+            if (exerciseName != workout.name || w != workout.weight ||
+                weightUnit != workout.weightUnit ||
                 s != workout.sets || r != workout.reps || notes != workout.notes) {
                 onUpdate(workout.copy(
                     name = exerciseName,
                     weight = w,
+                    weightUnit = weightUnit,
                     sets = s,
                     reps = r,
                     notes = notes
@@ -156,27 +166,70 @@ fun WeightExerciseCard(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     
-                    OutlinedTextField(
-                        value = weight,
-                        onValueChange = { weight = it },
-                        label = { Text("Weight ($weightUnit)", fontSize = 12.sp) },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        isError = isWeightError,
-                        supportingText = {
-                            if (weightInt > maxWeight) {
-                                Text(text = "Max weight is $maxWeight", color = MaterialTheme.colorScheme.error)
-                            } else if (weightInt < 0 || weight.startsWith("-")) {
-                                Text(text = "Must be positive", color = MaterialTheme.colorScheme.error)
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.secondary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        OutlinedTextField(
+                            value = weight,
+                            onValueChange = { weight = it },
+                            label = { Text("Weight", fontSize = 12.sp) },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            isError = isWeightError,
+                            supportingText = {
+                                if (weightInt > maxWeight) {
+                                    Text(text = "Max weight is $maxWeight", color = MaterialTheme.colorScheme.error)
+                                } else if (weightInt < 0 || weight.startsWith("-")) {
+                                    Text(text = "Must be positive", color = MaterialTheme.colorScheme.error)
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            )
                         )
-                    )
+
+                        ExposedDropdownMenuBox(
+                            expanded = unitExpanded,
+                            onExpandedChange = { unitExpanded = !unitExpanded },
+                            modifier = Modifier.width(104.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = weightUnit,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Unit", fontSize = 12.sp) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitExpanded) },
+                                modifier = Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                                    .fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                                )
+                            )
+                            ExposedDropdownMenu(
+                                expanded = unitExpanded,
+                                onDismissRequest = { unitExpanded = false }
+                            ) {
+                                weightUnitOptions.forEach { unit ->
+                                    DropdownMenuItem(
+                                        text = { Text(unit) },
+                                        onClick = {
+                                            weightUnit = unit
+                                            unitExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     
                     Spacer(modifier = Modifier.height(8.dp))
 

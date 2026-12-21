@@ -14,14 +14,13 @@ class ExerciseCardTest {
 
     @Test
     fun weightExerciseCard_displaysLbs_whenUnitIsLbs() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "lbs")
         
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
                     isExpanded = false,
-                    weightUnit = "lbs",
                     onToggleExpand = {},
                     onUpdate = {}
                 )
@@ -34,14 +33,13 @@ class ExerciseCardTest {
 
     @Test
     fun weightExerciseCard_displaysKg_whenUnitIsKg() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "kg")
         
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
                     isExpanded = false,
-                    weightUnit = "kg",
                     onToggleExpand = {},
                     onUpdate = {}
                 )
@@ -52,34 +50,42 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun weightExerciseCard_expanded_showsUnitInLabel() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
-        
+    fun weightExerciseCard_expanded_showsUnitDropdownAndUpdatesUnit() {
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "kg")
+        var updatedExercise: WeightExercise? = null
+
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
                     isExpanded = true,
-                    weightUnit = "kg",
                     onToggleExpand = {},
-                    onUpdate = {}
+                    onUpdate = { updatedExercise = it as? WeightExercise }
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Weight (kg)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Weight").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unit").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kg").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("kg").performClick()
+        composeTestRule.onNodeWithText("lbs").performClick()
+        composeTestRule.waitForIdle()
+
+        assert(updatedExercise?.weightUnit == "lbs")
+        composeTestRule.onNodeWithText("60 lbs • 3 sets • 10 reps").assertIsDisplayed()
     }
 
     @Test
     fun weightExerciseCard_expanded_allowsEditingName() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "lbs")
         
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
                     isExpanded = true,
-                    weightUnit = "lbs",
                     onToggleExpand = {},
                     onUpdate = {}
                 )

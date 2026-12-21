@@ -140,7 +140,6 @@ fun WorkoutsScreen(
                             WorkoutCard(
                                 exercise = workout,
                                 isExpanded = expandedId == workout.id,
-                                weightUnit = weightUnit,
                                 onToggleExpand = { viewModel.toggleWorkoutExpansion(workout.id) },
                                 onUpdate = { viewModel.updateWorkout(it) }
                             )
@@ -158,8 +157,8 @@ fun WorkoutsScreen(
             isRestDay = isRestDay,
             weightUnit = weightUnit,
             onDismiss = { viewModel.showAddModal(false) },
-            onSave = { name, weight, sets, reps ->
-                viewModel.addWorkout(name, weight, sets, reps)
+            onSave = { name, weight, sets, reps, unit ->
+                viewModel.addWorkout(name, weight, sets, reps, unit)
             },
             onAddRestDay = {
                 viewModel.onAddRestDayRequested()

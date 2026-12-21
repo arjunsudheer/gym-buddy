@@ -11,7 +11,8 @@ data class WeightExercise(
     val sets: Int,
     val reps: Int,
     val weight: Int,
-    val notes: String
+    val notes: String,
+    val weightUnit: String = "lbs"
 ) : Exercise
 
 data class RestExercise(

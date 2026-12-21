@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "workouts")
@@ -21,6 +23,7 @@ data class WorkoutEntity(
     var sets: Int = 0,
     var reps: Int = 0,
     var weight: Int = 0,
+    var weightUnit: String = "lbs",
     var notes: String = "",
     var type: String = "WEIGHT", // "WEIGHT" or "REST"
 )
@@ -36,22 +39,22 @@ interface WorkoutDao {
     @Query("DELETE FROM workouts WHERE dayOfWeek = :day")
     suspend fun deleteAllWorkoutsForDay(day: String)
 
-    @Query("SELECT * FROM workouts")
-    suspend fun getAllWorkouts(): List<WorkoutEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun updateWorkouts(workouts: List<WorkoutEntity>)
-
     // Order by descending ID to show most recent workouts first
     @Query("SELECT * FROM workouts WHERE dayOfWeek = :day ORDER BY id DESC")
     fun getWorkoutsForDay(day: String): Flow<List<WorkoutEntity>>
 }
 
-@Database(entities = [WorkoutEntity::class], version = 7, exportSchema = false)
+@Database(entities = [WorkoutEntity::class], version = 8, exportSchema = false)
 abstract class WorkoutsDB : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
 
     companion object {
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workouts ADD COLUMN weightUnit TEXT NOT NULL DEFAULT 'lbs'")
+            }
+        }
+
         @Volatile
         private var INSTANCE: WorkoutsDB? = null
 
@@ -63,11 +66,9 @@ abstract class WorkoutsDB : RoomDatabase() {
                     "workout_database"
                 )
                     .addCallback(object : Callback() {
-                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
                             // Add check constraints manually as Room doesn't support them via @Entity
-                            // Max weight is 2000 lbs (stored in DB as lbs based on current implementation logic, 
-                            // or rather the app layer handles conversion, but let's enforce a broad upper bound).
                             // Based on requirements: sets/reps max 100, weight max 2000.
                             db.execSQL("""
                                 CREATE TRIGGER IF NOT EXISTS validate_workout_bounds
@@ -83,6 +84,7 @@ abstract class WorkoutsDB : RoomDatabase() {
                             """.trimIndent())
                         }
                     })
+                    .addMigrations(MIGRATION_7_8)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance
