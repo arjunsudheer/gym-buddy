@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -59,14 +59,14 @@ fun WorkoutsScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = { viewModel.showAddModal(true) },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add Workout") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.Black,
                 shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Exercise")
-            }
+            )
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
@@ -85,7 +85,7 @@ fun WorkoutsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No scheduled workouts",
+                        text = "No Scheduled Workouts",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
