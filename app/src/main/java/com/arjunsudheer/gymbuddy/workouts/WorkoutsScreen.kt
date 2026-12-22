@@ -158,7 +158,7 @@ fun WorkoutsScreen(
         val editing = workoutToEdit
         val isRestDay = workouts.any { it is RestExercise }
         AddExerciseModal(
-            isRestDay = if (editing != null) false else isRestDay,
+            isRestDay = editing == null && isRestDay,
             weightUnit = editing?.weightUnit ?: weightUnit,
             exerciseToEdit = editing,
             onDismiss = {

@@ -128,6 +128,86 @@ class WorkoutDialogsTest {
     }
 
     @Test
+    fun addExerciseModal_showsSuggestionsAndSelectsMatch() {
+        var savedName = ""
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                AddExerciseModal(
+                    isRestDay = false,
+                    onDismiss = {},
+                    onSave = { name, _, _, _, _, _ -> savedName = name },
+                    onAddRestDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Exercise Name").performTextInput("ben")
+        composeTestRule.onNodeWithText("Bench Press").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bench Press").performClick()
+
+        composeTestRule.onNodeWithText("Incline Bench Press").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Weight").performTextInput("135")
+        composeTestRule.onNodeWithText("Sets").performTextInput("3")
+        composeTestRule.onNodeWithText("Reps").performTextInput("10")
+        composeTestRule.onNodeWithText("Save Exercise").performClick()
+
+        assert(savedName == "Bench Press")
+    }
+
+    @Test
+    fun addExerciseModal_keepsCustomNameWhenNoSuggestionsMatch() {
+        var savedName = ""
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                AddExerciseModal(
+                    isRestDay = false,
+                    onDismiss = {},
+                    onSave = { name, _, _, _, _, _ -> savedName = name },
+                    onAddRestDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Exercise Name").performTextInput("Custom Cable Move")
+        composeTestRule.onNodeWithText("Weight").performTextInput("40")
+        composeTestRule.onNodeWithText("Sets").performTextInput("3")
+        composeTestRule.onNodeWithText("Reps").performTextInput("12")
+        composeTestRule.onNodeWithText("Save Exercise").performClick()
+
+        assert(savedName == "Custom Cable Move")
+    }
+
+    @Test
+    fun addExerciseModal_editMode_showsSuggestionsWhenEditingName() {
+        val existing = WeightExercise(
+            id = 7,
+            name = "Bench Press",
+            sets = 4,
+            reps = 8,
+            weight = 80,
+            notes = "",
+            weightUnit = "kg"
+        )
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                AddExerciseModal(
+                    exerciseToEdit = existing,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _, _ -> },
+                    onAddRestDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Incline Bench Press").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Bench Press").performTextReplacement("squ")
+        composeTestRule.onNodeWithText("Barbell Squat").assertIsDisplayed()
+    }
+
+    @Test
     fun addExerciseModal_saveButtonDisabled_whenFieldsEmpty() {
         composeTestRule.setContent {
             GymbuddyTheme {

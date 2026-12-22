@@ -1,5 +1,7 @@
 package com.arjunsudheer.gymbuddy.workouts.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.arjunsudheer.gymbuddy.workouts.models.PopularExercises
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 
 @Composable
@@ -51,6 +55,7 @@ fun AddExerciseModal(
 ) {
     val isEditing = exerciseToEdit != null
     var name by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.name ?: "") }
+    var showSuggestions by remember(exerciseToEdit) { mutableStateOf(false) }
     var weight by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.weight?.toString() ?: "") }
     var selectedWeightUnit by remember(exerciseToEdit, weightUnit) {
         mutableStateOf(exerciseToEdit?.weightUnit ?: weightUnit)
@@ -64,6 +69,18 @@ fun AddExerciseModal(
         mutableStateOf(if (!isEditing && isRestDay) "Rest Day" else "Weight Exercise")
     }
     var expanded by remember { mutableStateOf(false) }
+
+    val trimmedName = name.trim()
+    val isExactMatch = remember(trimmedName) {
+        PopularExercises.all.any { it.equals(trimmedName, ignoreCase = true) }
+    }
+    val suggestions = remember(trimmedName, showSuggestions, isExactMatch) {
+        if (showSuggestions && !isExactMatch) {
+            PopularExercises.search(trimmedName)
+        } else {
+            emptyList()
+        }
+    }
 
     val weightVal = weight.toIntOrNull() ?: 0
     val maxWeight = if (selectedWeightUnit == "lbs") 2000 else 907
@@ -160,12 +177,46 @@ fun AddExerciseModal(
                     } else {
                         OutlinedTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = {
+                                name = it
+                                showSuggestions = true
+                            },
                             label = { Text("Exercise Name") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true
                         )
+
+                        if (suggestions.isNotEmpty()) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.background,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Column {
+                                    suggestions.forEachIndexed { index, suggestion ->
+                                        Text(
+                                            text = suggestion,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    name = suggestion
+                                                    showSuggestions = false
+                                                }
+                                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        )
+                                        if (index < suggestions.lastIndex) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
