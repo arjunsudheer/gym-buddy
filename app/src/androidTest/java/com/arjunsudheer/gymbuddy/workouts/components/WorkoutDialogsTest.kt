@@ -3,6 +3,7 @@ package com.arjunsudheer.gymbuddy.workouts.components
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
+import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 import org.junit.Rule
 import org.junit.Test
 
@@ -19,7 +20,7 @@ class WorkoutDialogsTest {
                     isRestDay = false,
                     weightUnit = "lbs",
                     onDismiss = {},
-                    onSave = { _, _, _, _, _ -> },
+                    onSave = { _, _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -37,7 +38,7 @@ class WorkoutDialogsTest {
                     isRestDay = false,
                     weightUnit = "kg",
                     onDismiss = {},
-                    onSave = { _, _, _, _, _ -> },
+                    onSave = { _, _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -57,7 +58,7 @@ class WorkoutDialogsTest {
                     isRestDay = false,
                     weightUnit = "lbs",
                     onDismiss = {},
-                    onSave = { _, _, _, _, unit -> savedUnit = unit },
+                    onSave = { _, _, _, _, unit, _ -> savedUnit = unit },
                     onAddRestDay = {}
                 )
             }
@@ -76,13 +77,64 @@ class WorkoutDialogsTest {
     }
 
     @Test
+    fun addExerciseModal_editMode_prepopulatesFieldsAndSavesChanges() {
+        var savedName = ""
+        var savedWeight = ""
+        var savedUnit = ""
+        var savedNotes = ""
+
+        val existing = WeightExercise(
+            id = 7,
+            name = "Bench Press",
+            sets = 4,
+            reps = 8,
+            weight = 80,
+            notes = "Pause reps",
+            weightUnit = "kg"
+        )
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                AddExerciseModal(
+                    exerciseToEdit = existing,
+                    onDismiss = {},
+                    onSave = { name, weight, _, _, unit, notes ->
+                        savedName = name
+                        savedWeight = weight
+                        savedUnit = unit
+                        savedNotes = notes
+                    },
+                    onAddRestDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Edit Exercise").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Exercise Type").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Bench Press").assertIsDisplayed()
+        composeTestRule.onNodeWithText("80").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kg").assertIsDisplayed()
+        composeTestRule.onNodeWithText("4").assertIsDisplayed()
+        composeTestRule.onNodeWithText("8").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pause reps").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("80").performTextReplacement("85")
+        composeTestRule.onNodeWithText("Save Changes").performClick()
+
+        assert(savedName == "Bench Press")
+        assert(savedWeight == "85")
+        assert(savedUnit == "kg")
+        assert(savedNotes == "Pause reps")
+    }
+
+    @Test
     fun addExerciseModal_saveButtonDisabled_whenFieldsEmpty() {
         composeTestRule.setContent {
             GymbuddyTheme {
                 AddExerciseModal(
                     isRestDay = false,
                     onDismiss = {},
-                    onSave = { _, _, _, _, _ -> },
+                    onSave = { _, _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -99,7 +151,7 @@ class WorkoutDialogsTest {
         composeTestRule.onNodeWithText("Weight").performTextInput("60")
         composeTestRule.onNodeWithText("Sets").performTextInput("3")
         composeTestRule.onNodeWithText("Reps").performTextInput("10")
-        
+
         composeTestRule.onNodeWithText("Save Exercise").assertIsEnabled()
     }
 
@@ -110,7 +162,7 @@ class WorkoutDialogsTest {
                 AddExerciseModal(
                     isRestDay = false,
                     onDismiss = {},
-                    onSave = { _, _, _, _, _ -> },
+                    onSave = { _, _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }
@@ -148,7 +200,7 @@ class WorkoutDialogsTest {
                 AddExerciseModal(
                     isRestDay = false,
                     onDismiss = {},
-                    onSave = { _, _, _, _, _ -> },
+                    onSave = { _, _, _, _, _, _ -> },
                     onAddRestDay = {}
                 )
             }

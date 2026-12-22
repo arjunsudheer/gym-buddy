@@ -41,6 +41,7 @@ import com.arjunsudheer.gymbuddy.workouts.components.DeleteConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.RestDayConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.WorkoutCard
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 
 @Composable
 fun WorkoutsScreen(
@@ -52,7 +53,7 @@ fun WorkoutsScreen(
 ) {
     val workouts by viewModel.workoutsForSelectedDay.collectAsState()
     val selectedDay by viewModel.selectedDay.collectAsState()
-    val expandedId by viewModel.expandedWorkoutId.collectAsState()
+    val workoutToEdit by viewModel.workoutToEdit.collectAsState()
     val isAddVisible by viewModel.isAddModalVisible.collectAsState()
     val workoutToDelete by viewModel.workoutToDelete.collectAsState()
     val showRestDayConfirmation by viewModel.showRestDayConfirmation.collectAsState()
@@ -139,9 +140,11 @@ fun WorkoutsScreen(
                         ) {
                             WorkoutCard(
                                 exercise = workout,
-                                isExpanded = expandedId == workout.id,
-                                onToggleExpand = { viewModel.toggleWorkoutExpansion(workout.id) },
-                                onUpdate = { viewModel.updateWorkout(it) }
+                                onClick = {
+                                    if (workout is WeightExercise) {
+                                        viewModel.setWorkoutToEdit(workout)
+                                    }
+                                }
                             )
                         }
                     }
@@ -151,14 +154,33 @@ fun WorkoutsScreen(
         }
     }
 
-    if (isAddVisible) {
+    if (isAddVisible || workoutToEdit != null) {
+        val editing = workoutToEdit
         val isRestDay = workouts.any { it is RestExercise }
         AddExerciseModal(
-            isRestDay = isRestDay,
-            weightUnit = weightUnit,
-            onDismiss = { viewModel.showAddModal(false) },
-            onSave = { name, weight, sets, reps, unit ->
-                viewModel.addWorkout(name, weight, sets, reps, unit)
+            isRestDay = if (editing != null) false else isRestDay,
+            weightUnit = editing?.weightUnit ?: weightUnit,
+            exerciseToEdit = editing,
+            onDismiss = {
+                viewModel.showAddModal(false)
+                viewModel.setWorkoutToEdit(null)
+            },
+            onSave = { name, weight, sets, reps, unit, notes ->
+                if (editing != null) {
+                    viewModel.updateWorkout(
+                        editing.copy(
+                            name = name,
+                            weight = (weight.toIntOrNull() ?: editing.weight).coerceAtLeast(0),
+                            weightUnit = unit,
+                            sets = (sets.toIntOrNull() ?: editing.sets).coerceAtLeast(0),
+                            reps = (reps.toIntOrNull() ?: editing.reps).coerceAtLeast(0),
+                            notes = notes
+                        )
+                    )
+                    viewModel.setWorkoutToEdit(null)
+                } else {
+                    viewModel.addWorkout(name, weight, sets, reps, unit, notes)
+                }
             },
             onAddRestDay = {
                 viewModel.onAddRestDayRequested()

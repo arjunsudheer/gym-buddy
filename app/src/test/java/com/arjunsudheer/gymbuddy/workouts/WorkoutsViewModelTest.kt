@@ -63,7 +63,7 @@ class WorkoutsViewModelTest {
         // selectedDay depends on current time, so we just check it's one of the days
         assertTrue(days.contains(viewModel.selectedDay.value))
         
-        assertNull(viewModel.expandedWorkoutId.value)
+        assertNull(viewModel.workoutToEdit.value)
         assertEquals(false, viewModel.isAddModalVisible.value)
         assertNull(viewModel.workoutToDelete.value)
         assertEquals(false, viewModel.showRestDayConfirmation.value)
@@ -79,15 +79,13 @@ class WorkoutsViewModelTest {
     }
 
     @Test
-    fun `toggleWorkoutExpansion updates expandedWorkoutId`() = runTest {
-        viewModel.toggleWorkoutExpansion(1)
-        assertEquals(1, viewModel.expandedWorkoutId.value)
-        
-        viewModel.toggleWorkoutExpansion(1)
-        assertNull(viewModel.expandedWorkoutId.value)
-        
-        viewModel.toggleWorkoutExpansion(2)
-        assertEquals(2, viewModel.expandedWorkoutId.value)
+    fun `setWorkoutToEdit updates workoutToEdit`() = runTest {
+        val exercise = WeightExercise(1, "Bench", 3, 10, 60, "", "lbs")
+        viewModel.setWorkoutToEdit(exercise)
+        assertEquals(exercise, viewModel.workoutToEdit.value)
+
+        viewModel.setWorkoutToEdit(null)
+        assertNull(viewModel.workoutToEdit.value)
     }
 
     @Test

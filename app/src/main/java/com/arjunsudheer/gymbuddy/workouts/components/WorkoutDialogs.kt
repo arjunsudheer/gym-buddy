@@ -17,10 +17,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -38,23 +38,31 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 
 @Composable
 fun AddExerciseModal(
     isRestDay: Boolean = false,
     weightUnit: String = "lbs",
+    exerciseToEdit: WeightExercise? = null,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit,
+    onSave: (String, String, String, String, String, String) -> Unit,
     onAddRestDay: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var weight by remember { mutableStateOf("") }
-    var selectedWeightUnit by remember(weightUnit) { mutableStateOf(weightUnit) }
+    val isEditing = exerciseToEdit != null
+    var name by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.name ?: "") }
+    var weight by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.weight?.toString() ?: "") }
+    var selectedWeightUnit by remember(exerciseToEdit, weightUnit) {
+        mutableStateOf(exerciseToEdit?.weightUnit ?: weightUnit)
+    }
     var unitExpanded by remember { mutableStateOf(false) }
     val weightUnitOptions = listOf("lbs", "kg")
-    var sets by remember { mutableStateOf("") }
-    var reps by remember { mutableStateOf("") }
-    var exerciseType by remember { mutableStateOf(if (isRestDay) "Rest Day" else "Weight Exercise") }
+    var sets by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.sets?.toString() ?: "") }
+    var reps by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.reps?.toString() ?: "") }
+    var notes by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.notes ?: "") }
+    var exerciseType by remember(exerciseToEdit, isRestDay) {
+        mutableStateOf(if (!isEditing && isRestDay) "Rest Day" else "Weight Exercise")
+    }
     var expanded by remember { mutableStateOf(false) }
 
     val weightVal = weight.toIntOrNull() ?: 0
@@ -64,7 +72,7 @@ fun AddExerciseModal(
     val isSetsError = sets.isNotEmpty() && (setsVal !in 0..100 || (sets.startsWith("-") && sets.length > 1))
     val repsVal = reps.toIntOrNull() ?: 0
     val isRepsError = reps.isNotEmpty() && (repsVal !in 0..100 || (reps.startsWith("-") && reps.length > 1))
-    
+
     val scrollState = rememberScrollState()
 
     Dialog(
@@ -88,59 +96,61 @@ fun AddExerciseModal(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Add New Exercise",
+                    text = if (isEditing) "Edit Exercise" else "Add New Exercise",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
-                
+
                 Spacer(modifier = Modifier.height(24.dp))
 
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = exerciseType,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Exercise Type") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.secondary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-                    ExposedDropdownMenu(
+                if (!isEditing) {
+                    ExposedDropdownMenuBox(
                         expanded = expanded,
-                        onDismissRequest = { expanded = false }
+                        onExpandedChange = { expanded = !expanded },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Weight Exercise") },
-                            onClick = {
-                                exerciseType = "Weight Exercise"
-                                expanded = false
-                            }
+                        OutlinedTextField(
+                            value = exerciseType,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Exercise Type") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            modifier = Modifier
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            )
                         )
-                        DropdownMenuItem(
-                            text = { Text("Rest Day") },
-                            onClick = {
-                                exerciseType = "Rest Day"
-                                expanded = false
-                            }
-                        )
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Weight Exercise") },
+                                onClick = {
+                                    exerciseType = "Weight Exercise"
+                                    expanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Rest Day") },
+                                onClick = {
+                                    exerciseType = "Rest Day"
+                                    expanded = false
+                                }
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
                 if (exerciseType == "Weight Exercise") {
-                    if (isRestDay) {
+                    if (!isEditing && isRestDay) {
                         Text(
                             text = "Cannot add exercises as this day is marked as a rest day.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -156,9 +166,9 @@ fun AddExerciseModal(
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true
                         )
-                        
+
                         Spacer(modifier = Modifier.height(12.dp))
-                        
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -215,9 +225,9 @@ fun AddExerciseModal(
                                 }
                             }
                         }
-                        
+
                         Spacer(modifier = Modifier.height(12.dp))
-                        
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = sets,
@@ -254,34 +264,44 @@ fun AddExerciseModal(
                                 }
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = notes,
+                            onValueChange = { notes = it },
+                            label = { Text("Notes") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                     }
                 } else {
                     Text(
-                        text = if (isRestDay) "This day is already marked as a rest day." 
-                               else "Marking this day as a rest day will clear all other exercises.",
+                        text = if (isRestDay) "This day is already marked as a rest day."
+                        else "Marking this day as a rest day will clear all other exercises.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp)
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.height(24.dp))
-                
-                val isWeightFormValid = name.isNotBlank() && 
+
+                val isWeightFormValid = name.isNotBlank() &&
                     weight.isNotBlank() && !isWeightError &&
                     sets.isNotBlank() && !isSetsError &&
                     reps.isNotBlank() && !isRepsError
-                
-                val isButtonEnabled = if (exerciseType == "Weight Exercise") {
-                    !isRestDay && isWeightFormValid
-                } else {
-                    !isRestDay
+
+                val isButtonEnabled = when {
+                    isEditing -> isWeightFormValid
+                    exerciseType == "Weight Exercise" -> !isRestDay && isWeightFormValid
+                    else -> !isRestDay
                 }
 
                 Button(
                     onClick = {
                         if (exerciseType == "Weight Exercise") {
-                            onSave(name, weight, sets, reps, selectedWeightUnit)
+                            onSave(name, weight, sets, reps, selectedWeightUnit, notes)
                         } else {
                             onAddRestDay()
                         }
@@ -295,7 +315,11 @@ fun AddExerciseModal(
                     )
                 ) {
                     Text(
-                        text = if (exerciseType == "Weight Exercise") "Save Exercise" else "Set Rest Day"
+                        text = when {
+                            isEditing -> "Save Changes"
+                            exerciseType == "Weight Exercise" -> "Save Exercise"
+                            else -> "Set Rest Day"
+                        }
                     )
                 }
 

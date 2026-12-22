@@ -42,8 +42,8 @@ class WorkoutsViewModel(
         allWorkouts[fullDay]?.map { it.toDomain() } ?: emptyList()
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    private val _expandedWorkoutId = MutableStateFlow<Int?>(null)
-    val expandedWorkoutId: StateFlow<Int?> = _expandedWorkoutId
+    private val _workoutToEdit = MutableStateFlow<WeightExercise?>(null)
+    val workoutToEdit: StateFlow<WeightExercise?> = _workoutToEdit
 
     private val _isAddModalVisible = MutableStateFlow(false)
     val isAddModalVisible: StateFlow<Boolean> = _isAddModalVisible
@@ -73,8 +73,8 @@ class WorkoutsViewModel(
         _selectedDay.value = day
     }
 
-    fun toggleWorkoutExpansion(id: Int) {
-        _expandedWorkoutId.value = if (_expandedWorkoutId.value == id) null else id
+    fun setWorkoutToEdit(workout: WeightExercise?) {
+        _workoutToEdit.value = workout
     }
 
     fun showAddModal(show: Boolean) {
@@ -94,7 +94,8 @@ class WorkoutsViewModel(
         weight: String,
         sets: String,
         reps: String,
-        weightUnit: String = "lbs"
+        weightUnit: String = "lbs",
+        notes: String = ""
     ) {
         viewModelScope.launch {
             val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
@@ -106,6 +107,7 @@ class WorkoutsViewModel(
                     weightUnit = weightUnit,
                     sets = (sets.toIntOrNull() ?: 0).coerceAtLeast(0),
                     reps = (reps.toIntOrNull() ?: 0).coerceAtLeast(0),
+                    notes = notes,
                     type = "WEIGHT"
                 )
             )
