@@ -45,6 +45,62 @@ android {
         compose = true
         buildConfig = true
     }
+
+    lint {
+        abortOnError = true
+        // Explicit list of built-in checks bundled with Compose, Activity Compose,
+        // Material 3, and Navigation Compose dependencies. Using `error +=` fails the
+        // build on Compose issues without failing on unrelated resource warnings
+        // (such as MonochromeLauncherIcon).
+        val composeLintChecks = setOf(
+            // Activity Compose
+            "ContextCastToActivity",
+            "LaunchDuringComposition",
+            // Animation
+            "ArcAnimationSpecTypeIssue",
+            "DisallowLookaheadAnimationVisualDebug",
+            "UnusedContentLambdaTargetStateParameter",
+            "UnusedCrossfadeTargetStateParameter",
+            "UnusedTransitionTargetStateParameter",
+            // Foundation
+            "TextFieldBufferInternalAppend",
+            "UnusedBoxWithConstraintsScope",
+            // Material 3
+            "UsingMaterialAndMaterial3Libraries",
+            // Runtime
+            "ComposableLambdaParameterNaming",
+            "ComposableLambdaParameterPosition",
+            "ComposableNaming",
+            "CompositionLocalNaming",
+            "CoroutineCreationDuringComposition",
+            "FlowOperatorInvokedInComposition",
+            "FrequentlyChangedStateReadInComposition",
+            "FrequentlyChangingValue",
+            "MutableCollectionMutableState",
+            "ProduceStateDoesNotAssignValue",
+            "RememberInComposition",
+            "RememberReturnType",
+            "StateFlowValueCalledInComposition",
+            "UnrememberedAnimatable",
+            "UnrememberedMutableState",
+            // UI
+            "ModifierFactoryExtensionFunction",
+            "ModifierFactoryReturnType",
+            "ModifierFactoryUnreferencedReceiver",
+            "ModifierNodeInspectableProperties",
+            "ModifierParameter",
+            "MultipleAwaitPointerEventScopes",
+            "NonObservableLocale",
+            "SuspiciousModifierThen",
+            "UnnecessaryComposedModifier",
+            // Navigation Compose
+            "ComposableDestinationInComposeScope",
+            "ComposableNavGraphInComposeScope",
+            "UnrememberedGetBackStackEntry",
+        )
+        enable += composeLintChecks
+        error += composeLintChecks
+    }
 }
 
 kotlin {
