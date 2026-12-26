@@ -40,6 +40,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Root composable hosting the bottom navigation bar and destination screens.
+ *
+ * Scopes [SettingsViewModel] here so unit preference changes made in [SettingsScreen] flow
+ * immediately into [WorkoutsScreen].
+ */
 @Composable
 fun MainScreen() {
     val navController = androidx.navigation.compose.rememberNavController()
@@ -55,9 +61,11 @@ fun MainScreen() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = BottomNavItem.Workouts.route, // Default active page
+            startDestination = BottomNavItem.Workouts.route,
             modifier = Modifier
                 .padding(innerPadding)
+                // Consume insets applied by the outer Scaffold so nested Scaffolds do not
+                // double-pad for system bars or the bottom navigation bar under edge-to-edge.
                 .consumeWindowInsets(innerPadding)
         ) {
             composable(BottomNavItem.Workouts.route) { 

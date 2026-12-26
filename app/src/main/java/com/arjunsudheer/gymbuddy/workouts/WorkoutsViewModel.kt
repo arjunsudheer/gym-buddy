@@ -14,11 +14,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * Manages workout schedule state, dialog visibility, and CRUD operations backed by [WorkoutDao].
+ *
+ * UI components select days using short labels (`"Sun"`–`"Sat"`), while database rows are stored
+ * under full weekday names (`"Sunday"`–`"Saturday"`).
+ */
 class WorkoutsViewModel(
     application: Application,
     private val workoutDao: WorkoutDao
 ) : AndroidViewModel(application) {
 
+    /** Short weekday keys shown in the day selector, ordered Sunday through Saturday. */
     val daysOfWeek =
         listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
@@ -27,13 +34,20 @@ class WorkoutsViewModel(
 
     private val dayMapping = daysOfWeek.zip(fullDaysOfWeek).toMap()
 
+    // Calendar.DAY_OF_WEEK is 1-based (SUNDAY = 1), so subtract 1 to index into daysOfWeek.
     private val _selectedDay = MutableStateFlow(
         daysOfWeek[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
     )
     val selectedDay: StateFlow<String> = _selectedDay
 
     private val _workoutsByDay = MutableStateFlow<Map<String, List<WorkoutEntity>>>(emptyMap())
-    
+
+    /**
+     * Domain exercises for the currently selected day.
+     *
+     * Uses [SharingStarted.Lazily] so collection starts on first subscriber and remains active
+     * for the ViewModel's lifetime, keeping `.value` current for actions like [onAddRestDayRequested].
+     */
     val workoutsForSelectedDay: StateFlow<List<Exercise>> = combine(
         _selectedDay,
         _workoutsByDay
@@ -55,12 +69,12 @@ class WorkoutsViewModel(
     val showRestDayConfirmation: StateFlow<Boolean> = _showRestDayConfirmation
 
     init {
-        // Observe workouts for each day and update the map
+        // Combine all 7 per-day Room Flows into a single map keyed by full weekday name so
+        // switching days is an instant in-memory lookup rather than restarting a DB query.
         viewModelScope.launch {
             val flows = fullDaysOfWeek.map { day ->
                 workoutDao.getWorkoutsForDay(day)
             }
-            // Combine the flows to update the map whenever any day's list changes
             combine(flows) { lists ->
                 fullDaysOfWeek.zip(lists).toMap()
             }.collect { combinedMap ->
@@ -69,26 +83,46 @@ class WorkoutsViewModel(
         }
     }
 
+    /**
+     * Selects the active weekday tab using its short key (e.g., `"Mon"`).
+     */
     fun selectDay(day: String) {
         _selectedDay.value = day
     }
 
+    /**
+     * Sets the [WeightExercise] currently being edited, or `null` to close edit mode.
+     */
     fun setWorkoutToEdit(workout: WeightExercise?) {
         _workoutToEdit.value = workout
     }
 
+    /**
+     * Controls whether the add-exercise modal is displayed.
+     */
     fun showAddModal(show: Boolean) {
         _isAddModalVisible.value = show
     }
 
+    /**
+     * Sets the exercise pending deletion confirmation, or `null` to dismiss the dialog.
+     */
     fun confirmDeleteWorkout(workout: Exercise?) {
         _workoutToDelete.value = workout
     }
 
+    /**
+     * Controls visibility of the confirmation dialog shown before replacing workouts with a rest day.
+     */
     fun setShowRestDayConfirmation(show: Boolean) {
         _showRestDayConfirmation.value = show
     }
 
+    /**
+     * Persists a new [WeightExercise] on the selected day and closes the add modal.
+     *
+     * Unparseable numeric inputs default to `0`, and negative values are clamped to `0`.
+     */
     fun addWorkout(
         exerciseName: String,
         weight: String,
@@ -115,6 +149,10 @@ class WorkoutsViewModel(
         }
     }
 
+    /**
+     * Marks the selected day as a rest day immediately if it is empty, or requests confirmation
+     * before clearing existing entries.
+     */
     fun onAddRestDayRequested() {
         if (workoutsForSelectedDay.value.isNotEmpty()) {
             _showRestDayConfirmation.value = true
@@ -123,6 +161,10 @@ class WorkoutsViewModel(
         }
     }
 
+    /**
+     * Clears all entries on the selected day, inserts a rest-day marker, and hides the
+     * confirmation dialog.
+     */
     fun addRestDay() {
         viewModelScope.launch {
             val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
@@ -138,20 +180,26 @@ class WorkoutsViewModel(
         }
     }
 
+    /**
+     * Deletes [exercise] from the database and clears the pending delete confirmation state.
+     */
     fun deleteWorkout(exercise: Exercise) {
         viewModelScope.launch {
             val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
-            // We need to find the entity to delete it, or just use a dummy one with the same ID
+            // Room's @Delete matches rows solely by primary key (id), so a stub entity is sufficient.
             workoutDao.deleteWorkout(
                 WorkoutEntity(
                     id = exercise.id,
-                    dayOfWeek = fullDay // Required by Entity structure but maybe not by DAO if it only uses ID
+                    dayOfWeek = fullDay
                 )
             )
             confirmDeleteWorkout(null)
         }
     }
 
+    /**
+     * Replaces the stored row matching [exercise]'s `id` on the currently selected day.
+     */
     fun updateWorkout(exercise: Exercise) {
         viewModelScope.launch {
             val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
@@ -174,6 +222,7 @@ class WorkoutsViewModel(
                     type = "REST"
                 )
             }
+            // insertWorkout uses OnConflictStrategy.REPLACE, updating the existing row in place.
             workoutDao.insertWorkout(entity)
         }
     }

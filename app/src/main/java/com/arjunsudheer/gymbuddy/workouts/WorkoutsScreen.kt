@@ -43,6 +43,11 @@ import com.arjunsudheer.gymbuddy.workouts.components.WorkoutCard
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 
+/**
+ * Main screen displaying the selected day's workouts, swipe-to-delete actions, and add/edit dialogs.
+ *
+ * @param weightUnit Global default unit (`"lbs"` or `"kg"`) applied when creating new exercises.
+ */
 @Composable
 fun WorkoutsScreen(
     modifier: Modifier = Modifier,
@@ -102,12 +107,15 @@ fun WorkoutsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item { Spacer(modifier = Modifier.height(8.dp)) }
+                    // Stable keys preserve per-item SwipeToDismissBox state across list updates.
                     items(workouts, key = { it.id }) { workout ->
                         val dismissState = rememberSwipeToDismissBoxState()
 
                         LaunchedEffect(dismissState.currentValue) {
                             if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
                                 viewModel.confirmDeleteWorkout(workout)
+                                // Snap back immediately so the card is not stuck off-screen if the
+                                // user cancels the confirmation dialog.
                                 dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                             }
                         }
@@ -141,6 +149,7 @@ fun WorkoutsScreen(
                             WorkoutCard(
                                 exercise = workout,
                                 onClick = {
+                                    // Rest-day cards have no editable fields.
                                     if (workout is WeightExercise) {
                                         viewModel.setWorkoutToEdit(workout)
                                     }
@@ -148,7 +157,8 @@ fun WorkoutsScreen(
                             )
                         }
                     }
-                    item { Spacer(modifier = Modifier.height(80.dp)) } // Space for FAB
+                    // Trailing space lets the final card scroll clear of the floating action button.
+                    item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
             }
         }
@@ -158,7 +168,9 @@ fun WorkoutsScreen(
         val editing = workoutToEdit
         val isRestDay = workouts.any { it is RestExercise }
         AddExerciseModal(
+            // Rest-day restriction applies only when adding a new entry, not editing an existing one.
             isRestDay = editing == null && isRestDay,
+            // Preserve the exercise's saved unit when editing instead of overriding with the global default.
             weightUnit = editing?.weightUnit ?: weightUnit,
             exerciseToEdit = editing,
             onDismiss = {
@@ -170,6 +182,7 @@ fun WorkoutsScreen(
                     viewModel.updateWorkout(
                         editing.copy(
                             name = name,
+                            // Keep previous values if a field cannot be parsed as an integer.
                             weight = (weight.toIntOrNull() ?: editing.weight).coerceAtLeast(0),
                             weightUnit = unit,
                             sets = (sets.toIntOrNull() ?: editing.sets).coerceAtLeast(0),

@@ -44,6 +44,17 @@ import androidx.compose.ui.window.DialogProperties
 import com.arjunsudheer.gymbuddy.workouts.models.PopularExercises
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 
+/**
+ * Modal dialog for adding a new exercise, editing an existing [WeightExercise], or marking a day
+ * as a rest day.
+ *
+ * @param isRestDay Whether the selected day is already marked as a rest day (blocks new additions).
+ * @param weightUnit Initial weight unit when creating a new exercise; ignored when [exerciseToEdit] is set.
+ * @param exerciseToEdit Non-null to open in edit mode pre-populated with the exercise's values.
+ * @param onDismiss Invoked when the user taps Cancel.
+ * @param onSave Invoked with `(name, weight, sets, reps, unit, notes)` on valid submission.
+ * @param onAddRestDay Invoked when the user submits the `"Rest Day"` option.
+ */
 @Composable
 fun AddExerciseModal(
     isRestDay: Boolean = false,
@@ -54,7 +65,10 @@ fun AddExerciseModal(
     onAddRestDay: () -> Unit
 ) {
     val isEditing = exerciseToEdit != null
+    // Key remember blocks on exerciseToEdit (and defaults) so switching between add and edit modes
+    // resets form state instead of retaining values from a previous dialog invocation.
     var name by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.name ?: "") }
+    // Keep suggestions hidden until the user edits the name field so edit mode opens cleanly.
     var showSuggestions by remember(exerciseToEdit) { mutableStateOf(false) }
     var weight by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.weight?.toString() ?: "") }
     var selectedWeightUnit by remember(exerciseToEdit, weightUnit) {
@@ -74,6 +88,7 @@ fun AddExerciseModal(
     val isExactMatch = remember(trimmedName) {
         PopularExercises.all.any { it.equals(trimmedName, ignoreCase = true) }
     }
+    // Hide the dropdown once the input exactly matches a known exercise name.
     val suggestions = remember(trimmedName, showSuggestions, isExactMatch) {
         if (showSuggestions && !isExactMatch) {
             PopularExercises.search(trimmedName)
@@ -83,7 +98,10 @@ fun AddExerciseModal(
     }
 
     val weightVal = weight.toIntOrNull() ?: 0
+    // 907 kg is the floor of 2000 lbs (~907.18 kg), keeping limits equivalent across units and
+    // safely below the DB trigger's hard cap of 2000.
     val maxWeight = if (selectedWeightUnit == "lbs") 2000 else 907
+    // Checking length > 1 avoids flagging a bare "-" as an error state while typing.
     val isWeightError = weight.isNotEmpty() && (weightVal !in 0..maxWeight || (weight.startsWith("-") && weight.length > 1))
     val setsVal = sets.toIntOrNull() ?: 0
     val isSetsError = sets.isNotEmpty() && (setsVal !in 0..100 || (sets.startsWith("-") && sets.length > 1))
@@ -92,6 +110,7 @@ fun AddExerciseModal(
 
     val scrollState = rememberScrollState()
 
+    // Block back-press and outside-tap dismissal so users exit explicitly via Cancel or Save.
     Dialog(
         onDismissRequest = { },
         properties = DialogProperties(
@@ -382,12 +401,16 @@ fun AddExerciseModal(
     }
 }
 
+/**
+ * Confirmation dialog requiring an explicit user choice before deleting an exercise.
+ */
 @Composable
 fun DeleteConfirmationDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     AlertDialog(
+        // Require explicit Remove or Cancel confirmation instead of implicit dismissal.
         onDismissRequest = { },
         properties = DialogProperties(
             dismissOnBackPress = false,
@@ -411,12 +434,16 @@ fun DeleteConfirmationDialog(
     )
 }
 
+/**
+ * Confirmation dialog warning that setting a rest day clears all existing exercises for that day.
+ */
 @Composable
 fun RestDayConfirmationDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     AlertDialog(
+        // Require explicit confirmation before clearing the day's scheduled exercises.
         onDismissRequest = { },
         properties = DialogProperties(
             dismissOnBackPress = false,

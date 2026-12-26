@@ -62,9 +62,14 @@ private val shortToFullDay = mapOf(
     "Sat" to "Saturday"
 )
 
+/**
+ * Pairs each short weekday key in [days] with its full name and formatted calendar date for the
+ * current Sunday-to-Saturday week.
+ */
 private fun buildCurrentWeekOptions(days: List<String>): List<WeekDayOption> {
     val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
     val today = Calendar.getInstance()
+    // Anchor on Sunday of the current week so each weekday key resolves to this week's date.
     val sundayOffset = today.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
     val weekStart = (today.clone() as Calendar).apply {
         add(Calendar.DAY_OF_YEAR, -sundayOffset)
@@ -86,6 +91,13 @@ private fun buildCurrentWeekOptions(days: List<String>): List<WeekDayOption> {
     }
 }
 
+/**
+ * Header dropdown displaying the active weekday and its date in the current calendar week.
+ *
+ * @param days Short weekday keys (e.g., `"Sun"`–`"Sat"`) to display in order.
+ * @param selectedDay Currently active short weekday key.
+ * @param onDaySelected Callback invoked with the chosen short weekday key.
+ */
 @Composable
 fun TopDaySelector(
     days: List<String>,
@@ -94,9 +106,12 @@ fun TopDaySelector(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // Cached per `days` list; dates will not automatically roll over if the app stays open past midnight.
     val options = remember(days) { buildCurrentWeekOptions(days) }
     val selectedOption = options.firstOrNull { it.key == selectedDay } ?: options.firstOrNull()
 
+    // BoxWithConstraints captures the full padded width so the DropdownMenu spans the header
+    // instead of shrinking to the anchor chip's width.
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -119,6 +134,8 @@ fun TopDaySelector(
                     Column(
                         modifier = Modifier
                             .align(Alignment.Center)
+                            // Symmetric padding reserves space for the trailing 20dp arrow icon
+                            // so the day label remains visually centered.
                             .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {

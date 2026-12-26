@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/**
+ * Settings screen allowing the user to choose the default weight unit (`"lbs"` or `"kg"`).
+ */
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val weightUnit by viewModel.weightUnit.collectAsState()
@@ -66,6 +69,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 onExpandedChange = { expanded = !expanded },
                 modifier = Modifier.width(112.dp)
             ) {
+                // readOnly + no-op onValueChange restricts input to the dropdown options while
+                // PrimaryNotEditable marks the field as the accessible menu anchor.
                 OutlinedTextField(
                     value = weightUnit,
                     onValueChange = {},

@@ -21,6 +21,11 @@ import com.arjunsudheer.gymbuddy.workouts.models.Exercise
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 
+/**
+ * Dispatches rendering of an [Exercise] to [WeightExerciseCard] or [RestExerciseCard].
+ *
+ * [onClick] is only forwarded for [WeightExercise] entries because rest days are not editable.
+ */
 @Composable
 fun WorkoutCard(
     exercise: Exercise,
@@ -32,6 +37,9 @@ fun WorkoutCard(
     }
 }
 
+/**
+ * Clickable card displaying a weighted exercise's name, load/volume summary, and optional notes.
+ */
 @Composable
 fun WeightExerciseCard(
     workout: WeightExercise,
@@ -73,6 +81,9 @@ fun WeightExerciseCard(
     }
 }
 
+/**
+ * Non-interactive card representing a scheduled rest day.
+ */
 @Composable
 fun RestExerciseCard(exercise: RestExercise) {
     Card(

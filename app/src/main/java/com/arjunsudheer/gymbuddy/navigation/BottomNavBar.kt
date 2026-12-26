@@ -12,6 +12,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
 
+/**
+ * Material 3 bottom navigation bar switching between top-level app destinations.
+ */
 @Composable
 fun BottomNavBar(navController: NavController) {
     val items = listOf(
@@ -28,6 +31,8 @@ fun BottomNavBar(navController: NavController) {
                 label = { Text(item.title) },
                 selected = currentRoute == item.route,
                 onClick = {
+                    // Pop to the start destination and save/restore state to avoid stacking
+                    // duplicate tab entries while preserving each destination's UI state.
                     navController.navigate(item.route) {
                         navController.graph.startDestinationRoute?.let { route ->
                             popUpTo(route) {
