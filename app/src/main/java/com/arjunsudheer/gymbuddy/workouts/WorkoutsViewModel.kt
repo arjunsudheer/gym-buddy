@@ -10,6 +10,7 @@ import com.arjunsudheer.gymbuddy.workouts.models.OtherExercise
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
 import com.arjunsudheer.gymbuddy.workouts.models.StrengthExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeekDay
+import com.arjunsudheer.gymbuddy.workouts.models.WeekKey
 import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 import com.arjunsudheer.gymbuddy.workouts.models.WorkoutType
 import java.util.Calendar
@@ -27,7 +28,8 @@ import kotlinx.coroutines.launch
  * under full weekday names (`"Sunday"`–`"Saturday"`).
  */
 class WorkoutsViewModel(
-    private val workoutDao: WorkoutDao
+    private val workoutDao: WorkoutDao,
+    private val weekStartProvider: () -> String = { WeekKey.currentWeekStart() }
 ) : ViewModel() {
 
     /** Short weekday keys shown in the day selector, ordered Sunday through Saturday. */
@@ -40,13 +42,16 @@ class WorkoutsViewModel(
 
     private val _workoutsByDay = MutableStateFlow<Map<String, List<WorkoutEntity>>>(emptyMap())
 
+    private val _currentWeekStart = MutableStateFlow(weekStartProvider())
+
     /** Domain exercises for the currently selected day. */
     val workoutsForSelectedDay: StateFlow<List<Exercise>> = combine(
         _selectedDay,
-        _workoutsByDay
-    ) { selected, allWorkouts ->
+        _workoutsByDay,
+        _currentWeekStart
+    ) { selected, allWorkouts, weekStart ->
         val fullDay = requireFullDayName(selected)
-        allWorkouts[fullDay]?.map { it.toDomain() } ?: emptyList()
+        allWorkouts[fullDay]?.map { it.toDomain(weekStart) } ?: emptyList()
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _workoutToEdit = MutableStateFlow<Exercise?>(null)
@@ -127,9 +132,43 @@ class WorkoutsViewModel(
         }
         viewModelScope.launch {
             val fullDay = requireFullDayName(_selectedDay.value)
-            workoutDao.insertWorkout(exercise.toEntity(fullDay))
+            val completedWeekStart = existingCompletedWeekStart(fullDay, exercise.id)
+            workoutDao.insertWorkout(exercise.toEntity(fullDay, completedWeekStart))
             showAddModal(false)
             setWorkoutToEdit(null)
+        }
+    }
+
+    /**
+     * Re-evaluates the active repeat week key so cards reset after Sunday midnight rolls over.
+     */
+    fun refreshCurrentWeek() {
+        _currentWeekStart.value = weekStartProvider()
+    }
+
+    /**
+     * Toggles [exercise]'s completion status for the current Sunday–Saturday week.
+     *
+     * [RestExercise] entries are ignored because rest days cannot be marked complete.
+     */
+    fun toggleWorkoutCompletion(exercise: Exercise) {
+        if (exercise is RestExercise) return
+        viewModelScope.launch {
+            val fullDay = requireFullDayName(_selectedDay.value)
+            val weekStart = weekStartProvider()
+            _currentWeekStart.value = weekStart
+
+            val existing = _workoutsByDay.value[fullDay]?.firstOrNull { it.id == exercise.id }
+            val currentlyCompleted = if (existing != null) {
+                existing.completedWeekStart == weekStart
+            } else {
+                exercise.isCompleted
+            }
+            val newCompletedWeekStart = if (currentlyCompleted) null else weekStart
+            workoutDao.updateWorkoutCompletion(
+                id = exercise.id,
+                completedWeekStart = newCompletedWeekStart
+            )
         }
     }
 
@@ -217,9 +256,15 @@ class WorkoutsViewModel(
         if (exercise is RestExercise) return
         viewModelScope.launch {
             val fullDay = requireFullDayName(_selectedDay.value)
+            val completedWeekStart = existingCompletedWeekStart(fullDay, exercise.id)
             // insertWorkout uses OnConflictStrategy.REPLACE, updating the existing row in place.
-            workoutDao.insertWorkout(exercise.toEntity(fullDay))
+            workoutDao.insertWorkout(exercise.toEntity(fullDay, completedWeekStart))
         }
+    }
+
+    private fun existingCompletedWeekStart(fullDay: String, id: Int): String? {
+        if (id <= 0) return null
+        return _workoutsByDay.value[fullDay]?.firstOrNull { it.id == id }?.completedWeekStart
     }
 
     private fun requireFullDayName(shortDay: String): String =
@@ -227,7 +272,7 @@ class WorkoutsViewModel(
             "Unknown weekday key: '$shortDay'"
         }.fullName
 
-    private fun Exercise.toEntity(fullDay: String): WorkoutEntity = when (this) {
+    private fun Exercise.toEntity(fullDay: String, completedWeekStart: String? = null): WorkoutEntity = when (this) {
         is StrengthExercise -> WorkoutEntity(
             id = id,
             dayOfWeek = fullDay,
@@ -237,7 +282,8 @@ class WorkoutsViewModel(
             weight = weight.coerceAtLeast(0),
             weightUnit = weightUnit,
             notes = notes,
-            type = WorkoutType.STRENGTH.dbKey
+            type = WorkoutType.STRENGTH.dbKey,
+            completedWeekStart = completedWeekStart
         )
         is CardioExercise -> WorkoutEntity(
             id = id,
@@ -247,7 +293,8 @@ class WorkoutsViewModel(
             distance = distance.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0,
             distanceUnit = distanceUnit,
             notes = notes,
-            type = WorkoutType.CARDIO.dbKey
+            type = WorkoutType.CARDIO.dbKey,
+            completedWeekStart = completedWeekStart
         )
         is FlexibilityExercise -> WorkoutEntity(
             id = id,
@@ -256,7 +303,8 @@ class WorkoutsViewModel(
             durationMinutes = durationMinutes.coerceAtLeast(0),
             targetArea = targetArea,
             notes = notes,
-            type = WorkoutType.FLEXIBILITY.dbKey
+            type = WorkoutType.FLEXIBILITY.dbKey,
+            completedWeekStart = completedWeekStart
         )
         is MindBodyExercise -> WorkoutEntity(
             id = id,
@@ -264,14 +312,16 @@ class WorkoutsViewModel(
             exerciseName = name,
             durationMinutes = durationMinutes.coerceAtLeast(0),
             notes = notes,
-            type = WorkoutType.MIND_BODY.dbKey
+            type = WorkoutType.MIND_BODY.dbKey,
+            completedWeekStart = completedWeekStart
         )
         is OtherExercise -> WorkoutEntity(
             id = id,
             dayOfWeek = fullDay,
             exerciseName = name,
             notes = notes,
-            type = WorkoutType.OTHER.dbKey
+            type = WorkoutType.OTHER.dbKey,
+            completedWeekStart = completedWeekStart
         )
         is RestExercise -> WorkoutEntity(
             id = id,
@@ -281,42 +331,50 @@ class WorkoutsViewModel(
         )
     }
 
-    private fun WorkoutEntity.toDomain(): Exercise = when (WorkoutType.fromDbKey(type)) {
-        WorkoutType.REST -> RestExercise(id = id)
-        WorkoutType.CARDIO -> CardioExercise(
-            id = id,
-            name = exerciseName,
-            durationMinutes = durationMinutes,
-            distance = distance,
-            distanceUnit = distanceUnit,
-            notes = notes
-        )
-        WorkoutType.FLEXIBILITY -> FlexibilityExercise(
-            id = id,
-            name = exerciseName,
-            durationMinutes = durationMinutes,
-            targetArea = targetArea,
-            notes = notes
-        )
-        WorkoutType.MIND_BODY -> MindBodyExercise(
-            id = id,
-            name = exerciseName,
-            durationMinutes = durationMinutes,
-            notes = notes
-        )
-        WorkoutType.OTHER -> OtherExercise(
-            id = id,
-            name = exerciseName,
-            notes = notes
-        )
-        WorkoutType.STRENGTH -> StrengthExercise(
-            id = id,
-            name = exerciseName,
-            sets = sets,
-            reps = reps,
-            weight = weight,
-            notes = notes,
-            weightUnit = weightUnit
-        )
+    private fun WorkoutEntity.toDomain(currentWeekStart: String): Exercise {
+        val completedThisWeek = completedWeekStart != null && completedWeekStart == currentWeekStart
+        return when (WorkoutType.fromDbKey(type)) {
+            WorkoutType.REST -> RestExercise(id = id)
+            WorkoutType.CARDIO -> CardioExercise(
+                id = id,
+                name = exerciseName,
+                durationMinutes = durationMinutes,
+                distance = distance,
+                distanceUnit = distanceUnit,
+                notes = notes,
+                isCompleted = completedThisWeek
+            )
+            WorkoutType.FLEXIBILITY -> FlexibilityExercise(
+                id = id,
+                name = exerciseName,
+                durationMinutes = durationMinutes,
+                targetArea = targetArea,
+                notes = notes,
+                isCompleted = completedThisWeek
+            )
+            WorkoutType.MIND_BODY -> MindBodyExercise(
+                id = id,
+                name = exerciseName,
+                durationMinutes = durationMinutes,
+                notes = notes,
+                isCompleted = completedThisWeek
+            )
+            WorkoutType.OTHER -> OtherExercise(
+                id = id,
+                name = exerciseName,
+                notes = notes,
+                isCompleted = completedThisWeek
+            )
+            WorkoutType.STRENGTH -> StrengthExercise(
+                id = id,
+                name = exerciseName,
+                sets = sets,
+                reps = reps,
+                weight = weight,
+                notes = notes,
+                weightUnit = weightUnit,
+                isCompleted = completedThisWeek
+            )
+        }
     }
 }

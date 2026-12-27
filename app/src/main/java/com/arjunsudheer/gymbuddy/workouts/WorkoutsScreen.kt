@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -27,14 +29,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.arjunsudheer.gymbuddy.navigation.TopDaySelector
+import com.arjunsudheer.gymbuddy.ui.theme.CompletedGreenSwipe
 import com.arjunsudheer.gymbuddy.workouts.components.AddExerciseModal
 import com.arjunsudheer.gymbuddy.workouts.components.DeleteConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.RestDayConfirmationDialog
@@ -66,6 +72,11 @@ fun WorkoutsScreen(
     val isAddVisible by viewModel.isAddModalVisible.collectAsState()
     val workoutToDelete by viewModel.workoutToDelete.collectAsState()
     val showRestDayConfirmation by viewModel.showRestDayConfirmation.collectAsState()
+
+    // Re-check the current week whenever the user returns to the app so cards reset after Sunday midnight.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshCurrentWeek()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -114,38 +125,80 @@ fun WorkoutsScreen(
                     // Stable keys preserve per-item SwipeToDismissBox state across list updates.
                     items(workouts, key = { it.id }) { workout ->
                         val dismissState = rememberSwipeToDismissBoxState()
+                        val currentWorkout by rememberUpdatedState(workout)
+                        val canToggleCompletion = workout !is RestExercise
 
                         LaunchedEffect(dismissState.currentValue) {
-                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                                viewModel.confirmDeleteWorkout(workout)
-                                // Snap back immediately so the card is not stuck off-screen if the
-                                // user cancels the confirmation dialog.
-                                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                            when (dismissState.currentValue) {
+                                SwipeToDismissBoxValue.StartToEnd -> {
+                                    if (currentWorkout !is RestExercise) {
+                                        viewModel.toggleWorkoutCompletion(currentWorkout)
+                                    }
+                                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                                }
+                                SwipeToDismissBoxValue.EndToStart -> {
+                                    viewModel.confirmDeleteWorkout(currentWorkout)
+                                    // Snap back immediately so the card is not stuck off-screen if the
+                                    // user cancels the confirmation dialog.
+                                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                                }
+                                SwipeToDismissBoxValue.Settled -> Unit
                             }
                         }
 
                         SwipeToDismissBox(
                             state = dismissState,
-                            enableDismissFromStartToEnd = false,
+                            enableDismissFromStartToEnd = canToggleCompletion,
                             backgroundContent = {
-                                val color = if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                                    MaterialTheme.colorScheme.error
-                                } else Color.Transparent
+                                val direction = dismissState.dismissDirection
+                                val backgroundColor = when (direction) {
+                                    SwipeToDismissBoxValue.StartToEnd -> if (canToggleCompletion) {
+                                        if (workout.isCompleted) MaterialTheme.colorScheme.surfaceVariant
+                                        else CompletedGreenSwipe
+                                    } else Color.Transparent
+                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                }
+                                val alignment = if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                    Alignment.CenterStart
+                                } else {
+                                    Alignment.CenterEnd
+                                }
 
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(color)
+                                        .background(backgroundColor)
                                         .padding(horizontal = 20.dp),
-                                    contentAlignment = Alignment.CenterEnd
+                                    contentAlignment = alignment
                                 ) {
-                                    if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                                        Icon(
+                                    when (direction) {
+                                        SwipeToDismissBoxValue.StartToEnd -> if (canToggleCompletion) {
+                                            Icon(
+                                                imageVector = if (workout.isCompleted) {
+                                                    Icons.Default.Replay
+                                                } else {
+                                                    Icons.Default.Check
+                                                },
+                                                contentDescription = if (workout.isCompleted) {
+                                                    "Mark incomplete"
+                                                } else {
+                                                    "Mark complete"
+                                                },
+                                                tint = if (workout.isCompleted) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    Color.White
+                                                }
+                                            )
+                                        }
+                                        SwipeToDismissBoxValue.EndToStart -> Icon(
                                             Icons.Default.Delete,
                                             contentDescription = "Delete",
                                             tint = Color.White
                                         )
+                                        SwipeToDismissBoxValue.Settled -> Unit
                                     }
                                 }
                             }

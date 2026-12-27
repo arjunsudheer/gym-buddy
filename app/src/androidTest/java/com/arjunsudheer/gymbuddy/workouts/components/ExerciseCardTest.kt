@@ -135,4 +135,46 @@ class ExerciseCardTest {
 
         composeTestRule.onNodeWithText("Rest Day").assertIsDisplayed()
     }
+
+    @Test
+    fun strengthExerciseCard_incompleteStateDescriptionAndNoCheckmark() {
+        val exercise = StrengthExercise(1, "Bench Press", 3, 10, 135, "", isCompleted = false)
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                StrengthExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNode(hasStateDescription("Incomplete")).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Completed").assertDoesNotExist()
+    }
+
+    @Test
+    fun strengthExerciseCard_completedShowsStateDescriptionAndCheckmark() {
+        val exercise = StrengthExercise(1, "Bench Press", 3, 10, 135, "", isCompleted = true)
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                StrengthExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNode(hasStateDescription("Completed")).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Completed").assertIsDisplayed()
+    }
+
+    @Test
+    fun cardioExerciseCard_completedShowsCheckmark() {
+        val exercise = CardioExercise(2, "Outdoor Run", durationMinutes = 30, isCompleted = true)
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                CardioExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNode(hasStateDescription("Completed")).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Completed").assertIsDisplayed()
+    }
 }

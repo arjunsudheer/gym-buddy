@@ -37,6 +37,10 @@ sealed interface Exercise {
 
     /** Category discriminator corresponding to this exercise type. */
     val workoutType: WorkoutType
+
+    /** Whether this item has been completed in the current repeat week. */
+    val isCompleted: Boolean
+        get() = false
 }
 
 /**
@@ -49,7 +53,8 @@ data class StrengthExercise(
     val reps: Int,
     val weight: Int,
     val notes: String,
-    val weightUnit: String = WeightUnits.DEFAULT
+    val weightUnit: String = WeightUnits.DEFAULT,
+    override val isCompleted: Boolean = false
 ) : Exercise {
     override val workoutType: WorkoutType = WorkoutType.STRENGTH
 }
@@ -65,7 +70,8 @@ data class CardioExercise(
     val durationMinutes: Int = 0,
     val distance: Double = 0.0,
     val distanceUnit: String = DistanceUnits.DEFAULT,
-    val notes: String = ""
+    val notes: String = "",
+    override val isCompleted: Boolean = false
 ) : Exercise {
     override val workoutType: WorkoutType = WorkoutType.CARDIO
 }
@@ -79,7 +85,8 @@ data class FlexibilityExercise(
     override val name: String,
     val durationMinutes: Int = 0,
     val targetArea: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    override val isCompleted: Boolean = false
 ) : Exercise {
     override val workoutType: WorkoutType = WorkoutType.FLEXIBILITY
 }
@@ -92,7 +99,8 @@ data class MindBodyExercise(
     override val id: Int,
     override val name: String,
     val durationMinutes: Int = 0,
-    val notes: String = ""
+    val notes: String = "",
+    override val isCompleted: Boolean = false
 ) : Exercise {
     override val workoutType: WorkoutType = WorkoutType.MIND_BODY
 }
@@ -103,7 +111,8 @@ data class MindBodyExercise(
 data class OtherExercise(
     override val id: Int,
     override val name: String,
-    val notes: String = ""
+    val notes: String = "",
+    override val isCompleted: Boolean = false
 ) : Exercise {
     override val workoutType: WorkoutType = WorkoutType.OTHER
 }

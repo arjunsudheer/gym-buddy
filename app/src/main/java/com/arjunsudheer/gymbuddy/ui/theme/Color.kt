@@ -10,3 +10,9 @@ val ErrorRed = Color(0xFFFF3131)
 
 val LightBackground = Color(0xFFFFFFFF)
 val LightSurface = Color(0xFFF5F5F5)
+
+val CompletedGreenSwipe = Color(0xFF2E7D32)
+val CompletedGreenDark = Color(0xFF14351E)
+val CompletedGreenAccentDark = Color(0xFF81C784)
+val CompletedGreenLight = Color(0xFFDCF5E3)
+val CompletedGreenAccentLight = Color(0xFF1B7A37)

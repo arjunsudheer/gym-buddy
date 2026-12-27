@@ -92,4 +92,15 @@ class ExerciseTest {
         assertEquals(WorkoutType.OTHER, WorkoutType.fromDbKey("OTHER"))
         assertEquals(WorkoutType.REST, WorkoutType.fromDbKey("REST"))
     }
+
+    @Test
+    fun `isCompleted defaults to false and can be set on workout types`() {
+        assertEquals(false, StrengthExercise(1, "Bench", 3, 10, 60, "").isCompleted)
+        assertEquals(true, StrengthExercise(1, "Bench", 3, 10, 60, "", isCompleted = true).isCompleted)
+        assertEquals(true, CardioExercise(2, "Run", isCompleted = true).isCompleted)
+        assertEquals(true, FlexibilityExercise(3, "Stretch", isCompleted = true).isCompleted)
+        assertEquals(true, MindBodyExercise(4, "Yoga", isCompleted = true).isCompleted)
+        assertEquals(true, OtherExercise(5, "Sauna", isCompleted = true).isCompleted)
+        assertEquals(false, RestExercise(6).isCompleted)
+    }
 }

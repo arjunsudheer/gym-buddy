@@ -194,4 +194,87 @@ class WorkoutDaoTest {
             helper.close()
         }
     }
+
+    @Test
+    fun `updateWorkoutCompletion sets and clears completedWeekStart without altering other fields`() = runBlocking {
+        workoutDao.insertWorkout(
+            WorkoutEntity(
+                dayOfWeek = "Monday",
+                exerciseName = "Bench Press",
+                sets = 4,
+                reps = 8,
+                weight = 185,
+                weightUnit = "lbs",
+                notes = "Paused",
+                type = WorkoutType.STRENGTH.dbKey
+            )
+        )
+        val inserted = workoutDao.getWorkoutsForDay("Monday").first().single()
+        assertEquals(null, inserted.completedWeekStart)
+
+        workoutDao.updateWorkoutCompletion(inserted.id, "2026-12-20")
+        val completed = workoutDao.getWorkoutsForDay("Monday").first().single()
+        assertEquals("2026-12-20", completed.completedWeekStart)
+        assertEquals("Bench Press", completed.exerciseName)
+        assertEquals(185, completed.weight)
+        assertEquals(4, completed.sets)
+        assertEquals(8, completed.reps)
+        assertEquals("Paused", completed.notes)
+
+        workoutDao.updateWorkoutCompletion(inserted.id, null)
+        val reset = workoutDao.getWorkoutsForDay("Monday").first().single()
+        assertEquals(null, reset.completedWeekStart)
+    }
+
+    @Test
+    fun `migration 9 to 10 adds nullable completedWeekStart defaulting existing rows to null`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(9) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            """
+                            CREATE TABLE workouts (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                dayOfWeek TEXT NOT NULL,
+                                exerciseName TEXT NOT NULL,
+                                sets INTEGER NOT NULL,
+                                reps INTEGER NOT NULL,
+                                weight INTEGER NOT NULL,
+                                weightUnit TEXT NOT NULL DEFAULT 'lbs',
+                                durationMinutes INTEGER NOT NULL DEFAULT 0,
+                                distance REAL NOT NULL DEFAULT 0.0,
+                                distanceUnit TEXT NOT NULL DEFAULT 'mi',
+                                targetArea TEXT NOT NULL DEFAULT '',
+                                notes TEXT NOT NULL,
+                                type TEXT NOT NULL
+                            )
+                            """.trimIndent()
+                        )
+                        db.execSQL(
+                            "INSERT INTO workouts (dayOfWeek, exerciseName, sets, reps, weight, weightUnit, notes, type) " +
+                                "VALUES ('Monday', 'Squat', 5, 5, 225, 'lbs', 'Belt on', 'STRENGTH')"
+                        )
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build()
+        )
+
+        val sqliteDb = helper.writableDatabase
+        try {
+            WorkoutsDB.MIGRATION_9_10.migrate(sqliteDb)
+
+            sqliteDb.query("SELECT exerciseName, completedWeekStart FROM workouts").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Squat", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+        } finally {
+            helper.close()
+        }
+    }
 }

@@ -321,4 +321,109 @@ class WorkoutsViewModelTest {
         coVerify { workoutDao.deleteAllWorkoutsForDay("Monday") }
         coVerify { workoutDao.insertWorkout(match { it.type == "REST" }) }
     }
+
+    @Test
+    fun `toggleWorkoutCompletion marks incomplete exercise complete for current week`() = runTest {
+        every { workoutDao.getWorkoutsForDay("Monday") } returns flowOf(
+            listOf(
+                WorkoutEntity(id = 7, dayOfWeek = "Monday", exerciseName = "Squat", completedWeekStart = null)
+            )
+        )
+        viewModel = WorkoutsViewModel(workoutDao, weekStartProvider = { "2026-12-20" })
+        viewModel.selectDay("Mon")
+
+        viewModel.toggleWorkoutCompletion(StrengthExercise(7, "Squat", 5, 5, 225, "", isCompleted = false))
+
+        coVerify { workoutDao.updateWorkoutCompletion(7, "2026-12-20") }
+    }
+
+    @Test
+    fun `toggleWorkoutCompletion marks completed exercise incomplete`() = runTest {
+        every { workoutDao.getWorkoutsForDay("Monday") } returns flowOf(
+            listOf(
+                WorkoutEntity(id = 7, dayOfWeek = "Monday", exerciseName = "Squat", completedWeekStart = "2026-12-20")
+            )
+        )
+        viewModel = WorkoutsViewModel(workoutDao, weekStartProvider = { "2026-12-20" })
+        viewModel.selectDay("Mon")
+
+        viewModel.toggleWorkoutCompletion(StrengthExercise(7, "Squat", 5, 5, 225, "", isCompleted = true))
+
+        coVerify { workoutDao.updateWorkoutCompletion(7, null) }
+    }
+
+    @Test
+    fun `toggleWorkoutCompletion ignores RestExercise`() = runTest {
+        viewModel.selectDay("Sun")
+
+        viewModel.toggleWorkoutCompletion(RestExercise(9))
+
+        coVerify(exactly = 0) { workoutDao.updateWorkoutCompletion(any(), any()) }
+    }
+
+    @Test
+    fun `workoutsForSelectedDay resets completion when week advances`() = runTest {
+        var currentWeek = "2026-12-20"
+        every { workoutDao.getWorkoutsForDay("Monday") } returns flowOf(
+            listOf(
+                WorkoutEntity(id = 1, dayOfWeek = "Monday", exerciseName = "Bench", type = "STRENGTH", completedWeekStart = "2026-12-20"),
+                WorkoutEntity(id = 2, dayOfWeek = "Monday", exerciseName = "Run", type = "CARDIO", completedWeekStart = "2026-12-13"),
+                WorkoutEntity(id = 3, dayOfWeek = "Monday", exerciseName = "Rest Day", type = "REST", completedWeekStart = "2026-12-20")
+            )
+        )
+        viewModel = WorkoutsViewModel(workoutDao, weekStartProvider = { currentWeek })
+        viewModel.selectDay("Mon")
+
+        val week1 = viewModel.workoutsForSelectedDay.first { it.size == 3 }
+        assertEquals(true, week1[0].isCompleted)
+        assertEquals(false, week1[1].isCompleted)
+        assertEquals(false, week1[2].isCompleted)
+
+        currentWeek = "2026-12-27"
+        viewModel.refreshCurrentWeek()
+
+        val week2 = viewModel.workoutsForSelectedDay.first { it.size == 3 && !it[0].isCompleted }
+        assertEquals(false, week2[0].isCompleted)
+        assertEquals(false, week2[1].isCompleted)
+    }
+
+    @Test
+    fun `toggleWorkoutCompletion on stale previous-week card marks it complete for new week`() = runTest {
+        var currentWeek = "2026-12-20"
+        every { workoutDao.getWorkoutsForDay("Monday") } returns flowOf(
+            listOf(
+                WorkoutEntity(id = 4, dayOfWeek = "Monday", exerciseName = "Rows", type = "STRENGTH", completedWeekStart = "2026-12-20")
+            )
+        )
+        viewModel = WorkoutsViewModel(workoutDao, weekStartProvider = { currentWeek })
+        viewModel.selectDay("Mon")
+
+        currentWeek = "2026-12-27"
+        viewModel.toggleWorkoutCompletion(StrengthExercise(4, "Rows", 3, 10, 135, "", isCompleted = true))
+
+        coVerify { workoutDao.updateWorkoutCompletion(4, "2026-12-27") }
+    }
+
+    @Test
+    fun `saveExercise and updateWorkout preserve existing completedWeekStart`() = runTest {
+        every { workoutDao.getWorkoutsForDay("Thursday") } returns flowOf(
+            listOf(
+                WorkoutEntity(id = 5, dayOfWeek = "Thursday", exerciseName = "Press", type = "STRENGTH", completedWeekStart = "2026-12-20")
+            )
+        )
+        viewModel = WorkoutsViewModel(workoutDao, weekStartProvider = { "2026-12-20" })
+        viewModel.selectDay("Thu")
+
+        val edited = StrengthExercise(5, "OHP", 4, 8, 95, "PR", isCompleted = false)
+        viewModel.saveExercise(edited)
+        viewModel.updateWorkout(edited)
+
+        coVerify(exactly = 2) {
+            workoutDao.insertWorkout(match {
+                it.id == 5 &&
+                    it.exerciseName == "OHP" &&
+                    it.completedWeekStart == "2026-12-20"
+            })
+        }
+    }
 }

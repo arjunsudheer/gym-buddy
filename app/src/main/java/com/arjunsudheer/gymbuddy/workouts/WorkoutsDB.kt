@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.Flow
  * @property targetArea Optional target body area for flexibility/mobility workouts.
  * @property notes Optional free-form user notes.
  * @property type Entry discriminator matching [WorkoutType.dbKey].
+ * @property completedWeekStart Sunday date (`"yyyy-MM-dd"`) of the week this workout was
+ *   completed, or `null` when incomplete.
  */
 @Entity(tableName = "workouts")
 data class WorkoutEntity(
@@ -50,6 +52,7 @@ data class WorkoutEntity(
     val targetArea: String = "",
     val notes: String = "",
     val type: String = WorkoutType.STRENGTH.dbKey,
+    val completedWeekStart: String? = null,
 )
 
 /**
@@ -91,12 +94,21 @@ interface WorkoutDao {
      */
     @Query("SELECT * FROM workouts WHERE dayOfWeek = :day ORDER BY id DESC")
     fun getWorkoutsForDay(day: String): Flow<List<WorkoutEntity>>
+
+    /**
+     * Updates completion state for the row with [id] without modifying other exercise fields.
+     *
+     * @param id Primary key of the workout row to update.
+     * @param completedWeekStart Sunday date (`"yyyy-MM-dd"`) when completed, or `null` when incomplete.
+     */
+    @Query("UPDATE workouts SET completedWeekStart = :completedWeekStart WHERE id = :id")
+    suspend fun updateWorkoutCompletion(id: Int, completedWeekStart: String?)
 }
 
 /**
  * Singleton Room database storing scheduled workouts across days of the week.
  */
-@Database(entities = [WorkoutEntity::class], version = 9, exportSchema = false)
+@Database(entities = [WorkoutEntity::class], version = 10, exportSchema = false)
 abstract class WorkoutsDB : RoomDatabase() {
     /**
      * Returns the DAO for querying and mutating the `workouts` table.
@@ -123,6 +135,13 @@ abstract class WorkoutsDB : RoomDatabase() {
             }
         }
 
+        // Nullable column keeps pre-v10 rows incomplete until the user swipes to complete them.
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workouts ADD COLUMN completedWeekStart TEXT")
+            }
+        }
+
         @Volatile
         private var INSTANCE: WorkoutsDB? = null
 
@@ -140,7 +159,7 @@ abstract class WorkoutsDB : RoomDatabase() {
                     WorkoutsDB::class.java,
                     "workout_database"
                 )
-                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     .build()
                 INSTANCE = instance
                 instance
