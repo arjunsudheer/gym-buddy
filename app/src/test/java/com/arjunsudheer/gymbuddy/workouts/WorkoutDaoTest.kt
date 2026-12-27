@@ -2,7 +2,11 @@ package com.arjunsudheer.gymbuddy.workouts
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.arjunsudheer.gymbuddy.workouts.models.WorkoutType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -41,13 +45,64 @@ class WorkoutDaoTest {
             sets = 3,
             reps = 10,
             weight = 60,
-            type = "WEIGHT"
+            type = WorkoutType.STRENGTH.dbKey
         )
         workoutDao.insertWorkout(workout)
-        
+
         val workouts = workoutDao.getWorkoutsForDay("Monday").first()
         assertEquals(1, workouts.size)
         assertEquals("Bench Press", workouts[0].exerciseName)
+        assertEquals("STRENGTH", workouts[0].type)
+    }
+
+    @Test
+    fun `insert and retrieve cardio flexibility mindBody and other entries`() = runBlocking {
+        workoutDao.insertWorkout(
+            WorkoutEntity(
+                dayOfWeek = "Wednesday",
+                exerciseName = "Outdoor Run",
+                durationMinutes = 30,
+                distance = 3.1,
+                distanceUnit = "mi",
+                notes = "Easy pace",
+                type = WorkoutType.CARDIO.dbKey
+            )
+        )
+        workoutDao.insertWorkout(
+            WorkoutEntity(
+                dayOfWeek = "Wednesday",
+                exerciseName = "Hamstring Stretch",
+                durationMinutes = 15,
+                targetArea = "Lower Body",
+                type = WorkoutType.FLEXIBILITY.dbKey
+            )
+        )
+        workoutDao.insertWorkout(
+            WorkoutEntity(
+                dayOfWeek = "Wednesday",
+                exerciseName = "Vinyasa Flow",
+                durationMinutes = 45,
+                type = WorkoutType.MIND_BODY.dbKey
+            )
+        )
+        workoutDao.insertWorkout(
+            WorkoutEntity(
+                dayOfWeek = "Wednesday",
+                exerciseName = "Sauna",
+                notes = "20 min post-run",
+                type = WorkoutType.OTHER.dbKey
+            )
+        )
+
+        val entries = workoutDao.getWorkoutsForDay("Wednesday").first()
+        assertEquals(4, entries.size)
+        val byType = entries.associateBy { it.type }
+        assertEquals(3.1, byType.getValue("CARDIO").distance, 0.0)
+        assertEquals("mi", byType.getValue("CARDIO").distanceUnit)
+        assertEquals(30, byType.getValue("CARDIO").durationMinutes)
+        assertEquals("Lower Body", byType.getValue("FLEXIBILITY").targetArea)
+        assertEquals(45, byType.getValue("MIND_BODY").durationMinutes)
+        assertEquals("20 min post-run", byType.getValue("OTHER").notes)
     }
 
     @Test
@@ -56,11 +111,11 @@ class WorkoutDaoTest {
             id = 1,
             dayOfWeek = "Monday",
             exerciseName = "Bench Press",
-            type = "WEIGHT"
+            type = WorkoutType.STRENGTH.dbKey
         )
         workoutDao.insertWorkout(workout)
         workoutDao.deleteWorkout(workout)
-        
+
         val workouts = workoutDao.getWorkoutsForDay("Monday").first()
         assertTrue(workouts.isEmpty())
     }
@@ -70,13 +125,73 @@ class WorkoutDaoTest {
         workoutDao.insertWorkout(WorkoutEntity(dayOfWeek = "Monday", exerciseName = "Ex 1"))
         workoutDao.insertWorkout(WorkoutEntity(dayOfWeek = "Monday", exerciseName = "Ex 2"))
         workoutDao.insertWorkout(WorkoutEntity(dayOfWeek = "Tuesday", exerciseName = "Ex 3"))
-        
+
         workoutDao.deleteAllWorkoutsForDay("Monday")
-        
+
         val mondayWorkouts = workoutDao.getWorkoutsForDay("Monday").first()
         val tuesdayWorkouts = workoutDao.getWorkoutsForDay("Tuesday").first()
-        
+
         assertTrue(mondayWorkouts.isEmpty())
         assertEquals(1, tuesdayWorkouts.size)
+    }
+
+    @Test
+    fun `migration 8 to 9 adds new columns and renames WEIGHT rows to STRENGTH`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null) // in-memory SQLite database
+                .callback(object : SupportSQLiteOpenHelper.Callback(8) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            """
+                            CREATE TABLE workouts (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                dayOfWeek TEXT NOT NULL,
+                                exerciseName TEXT NOT NULL,
+                                sets INTEGER NOT NULL,
+                                reps INTEGER NOT NULL,
+                                weight INTEGER NOT NULL,
+                                weightUnit TEXT NOT NULL DEFAULT 'lbs',
+                                notes TEXT NOT NULL,
+                                type TEXT NOT NULL
+                            )
+                            """.trimIndent()
+                        )
+                        db.execSQL(
+                            "INSERT INTO workouts (dayOfWeek, exerciseName, sets, reps, weight, weightUnit, notes, type) " +
+                                "VALUES ('Monday', 'Squat', 5, 5, 225, 'lbs', 'Belt on', 'WEIGHT')"
+                        )
+                        db.execSQL(
+                            "INSERT INTO workouts (dayOfWeek, exerciseName, sets, reps, weight, weightUnit, notes, type) " +
+                                "VALUES ('Sunday', 'Rest Day', 0, 0, 0, 'lbs', '', 'REST')"
+                        )
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build()
+        )
+
+        val sqliteDb = helper.writableDatabase
+        try {
+            WorkoutsDB.MIGRATION_8_9.migrate(sqliteDb)
+
+            sqliteDb.query("SELECT exerciseName, type, durationMinutes, distance, distanceUnit, targetArea FROM workouts ORDER BY id").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Squat", cursor.getString(0))
+                assertEquals("STRENGTH", cursor.getString(1))
+                assertEquals(0, cursor.getInt(2))
+                assertEquals(0.0, cursor.getDouble(3), 0.0)
+                assertEquals("mi", cursor.getString(4))
+                assertEquals("", cursor.getString(5))
+
+                assertTrue(cursor.moveToNext())
+                assertEquals("Rest Day", cursor.getString(0))
+                assertEquals("REST", cursor.getString(1))
+            }
+        } finally {
+            helper.close()
+        }
     }
 }

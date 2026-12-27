@@ -13,7 +13,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.arjunsudheer.gymbuddy.workouts.models.DistanceUnits
 import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
+import com.arjunsudheer.gymbuddy.workouts.models.WorkoutType
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -26,8 +28,12 @@ import kotlinx.coroutines.flow.Flow
  * @property reps Number of repetitions per set (expected in `0..100`).
  * @property weight Target weight value in [weightUnit] (expected in `0..2000` lbs or `0..907` kg).
  * @property weightUnit Unit for [weight], typically `"lbs"` or `"kg"`.
+ * @property durationMinutes Optional duration in whole minutes (`0` when omitted).
+ * @property distance Optional cardio distance in [distanceUnit] (`0.0` when omitted).
+ * @property distanceUnit Unit for [distance], typically `"mi"`, `"km"`, or `"m"`.
+ * @property targetArea Optional target body area for flexibility/mobility workouts.
  * @property notes Optional free-form user notes.
- * @property type Entry discriminator: `"WEIGHT"` for a lift or `"REST"` for a rest day.
+ * @property type Entry discriminator matching [WorkoutType.dbKey].
  */
 @Entity(tableName = "workouts")
 data class WorkoutEntity(
@@ -38,8 +44,12 @@ data class WorkoutEntity(
     val reps: Int = 0,
     val weight: Int = 0,
     val weightUnit: String = WeightUnits.DEFAULT,
+    val durationMinutes: Int = 0,
+    val distance: Double = 0.0,
+    val distanceUnit: String = DistanceUnits.DEFAULT,
+    val targetArea: String = "",
     val notes: String = "",
-    val type: String = "WEIGHT",
+    val type: String = WorkoutType.STRENGTH.dbKey,
 )
 
 /**
@@ -86,7 +96,7 @@ interface WorkoutDao {
 /**
  * Singleton Room database storing scheduled workouts across days of the week.
  */
-@Database(entities = [WorkoutEntity::class], version = 8, exportSchema = false)
+@Database(entities = [WorkoutEntity::class], version = 9, exportSchema = false)
 abstract class WorkoutsDB : RoomDatabase() {
     /**
      * Returns the DAO for querying and mutating the `workouts` table.
@@ -95,9 +105,21 @@ abstract class WorkoutsDB : RoomDatabase() {
 
     companion object {
         // Default existing rows to "lbs" so pre-v8 records remain valid NOT NULL values.
-        private val MIGRATION_7_8 = object : Migration(7, 8) {
+        internal val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE workouts ADD COLUMN weightUnit TEXT NOT NULL DEFAULT 'lbs'")
+            }
+        }
+
+        // Add columns for Cardio, Flexibility / Mobility, and Mind / Body and rename legacy
+        // "WEIGHT" type discriminator values to "STRENGTH".
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workouts ADD COLUMN durationMinutes INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN distance REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN distanceUnit TEXT NOT NULL DEFAULT 'mi'")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN targetArea TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE workouts SET type = 'STRENGTH' WHERE type = 'WEIGHT'")
             }
         }
 
@@ -118,7 +140,7 @@ abstract class WorkoutsDB : RoomDatabase() {
                     WorkoutsDB::class.java,
                     "workout_database"
                 )
-                    .addMigrations(MIGRATION_7_8)
+                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
                     .build()
                 INSTANCE = instance
                 instance

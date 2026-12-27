@@ -59,6 +59,7 @@ fun MainScreen() {
         factory = TimersViewModelFactory(context)
     )
     val weightUnit by settingsViewModel.weightUnit.collectAsState()
+    val distanceUnit by settingsViewModel.distanceUnit.collectAsState()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -73,8 +74,11 @@ fun MainScreen() {
                 // double-pad for system bars or the bottom navigation bar under edge-to-edge.
                 .consumeWindowInsets(innerPadding)
         ) {
-            composable(BottomNavItem.Workouts.route) { 
-                WorkoutsScreen(weightUnit = weightUnit) 
+            composable(BottomNavItem.Workouts.route) {
+                WorkoutsScreen(
+                    weightUnit = weightUnit,
+                    distanceUnit = distanceUnit
+                )
             }
             composable(BottomNavItem.Timers.route) {
                 TimersScreen(viewModel = timersViewModel)

@@ -31,4 +31,37 @@ class PopularExercisesTest {
     fun `search returns empty list when no exercises match`() {
         assertTrue(PopularExercises.search("xyznonexistent").isEmpty())
     }
+
+    @Test
+    fun `search scopes suggestions to selected workout category`() {
+        val cardio = PopularExercises.search("run", WorkoutType.CARDIO)
+        assertTrue(cardio.contains("Outdoor Run"))
+        assertTrue(cardio.none { it == "Bench Press" })
+
+        val flex = PopularExercises.search("hamstring", WorkoutType.FLEXIBILITY)
+        assertTrue(flex.contains("Hamstring Stretch"))
+
+        val mindBody = PopularExercises.search("vinyasa", WorkoutType.MIND_BODY)
+        assertTrue(mindBody.contains("Vinyasa Flow"))
+
+        val other = PopularExercises.search("pickle", WorkoutType.OTHER)
+        assertTrue(other.contains("Pickleball"))
+
+        assertTrue(PopularExercises.search("a", WorkoutType.REST).isEmpty())
+    }
+
+    @Test
+    fun `each active category catalog contains no duplicate entries`() {
+        WorkoutType.entries
+            .filter { it != WorkoutType.REST }
+            .forEach { type ->
+                val list = PopularExercises.forType(type)
+                assertTrue("Expected non-empty catalog for $type", list.isNotEmpty())
+                assertEquals(
+                    "Duplicate entry found in $type catalog",
+                    list.size,
+                    list.distinct().size
+                )
+            }
+    }
 }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.arjunsudheer.gymbuddy.workouts.models.DistanceUnits
 import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,12 +23,19 @@ class SettingsRepository(context: Context) {
 
     companion object {
         private val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        private val DISTANCE_UNIT = stringPreferencesKey("distance_unit")
     }
 
     /** Emits the persisted default weight unit, defaulting to [WeightUnits.DEFAULT] when unset. */
     val weightUnit: Flow<String> = appContext.dataStore.data
         .map { preferences ->
             preferences[WEIGHT_UNIT] ?: WeightUnits.DEFAULT
+        }
+
+    /** Emits the persisted default distance unit, defaulting to [DistanceUnits.DEFAULT] when unset. */
+    val distanceUnit: Flow<String> = appContext.dataStore.data
+        .map { preferences ->
+            preferences[DISTANCE_UNIT] ?: DistanceUnits.DEFAULT
         }
 
     /**
@@ -38,6 +46,17 @@ class SettingsRepository(context: Context) {
     suspend fun setWeightUnit(unit: String) {
         appContext.dataStore.edit { preferences ->
             preferences[WEIGHT_UNIT] = unit
+        }
+    }
+
+    /**
+     * Persists [unit] as the user's default distance unit.
+     *
+     * @param unit Unit label to save (e.g., `"mi"`, `"km"`, or `"m"`).
+     */
+    suspend fun setDistanceUnit(unit: String) {
+        appContext.dataStore.edit { preferences ->
+            preferences[DISTANCE_UNIT] = unit
         }
     }
 }

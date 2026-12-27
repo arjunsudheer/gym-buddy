@@ -39,19 +39,23 @@ import com.arjunsudheer.gymbuddy.workouts.components.AddExerciseModal
 import com.arjunsudheer.gymbuddy.workouts.components.DeleteConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.RestDayConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.WorkoutCard
+import com.arjunsudheer.gymbuddy.workouts.models.CardioExercise
+import com.arjunsudheer.gymbuddy.workouts.models.DistanceUnits
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
-import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
+import com.arjunsudheer.gymbuddy.workouts.models.StrengthExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 
 /**
  * Main screen displaying the selected day's workouts, swipe-to-delete actions, and add/edit dialogs.
  *
- * @param weightUnit Global default unit (`"lbs"` or `"kg"`) applied when creating new exercises.
+ * @param weightUnit Global default unit (`"lbs"` or `"kg"`) applied when creating new Strength entries.
+ * @param distanceUnit Global default unit (`"mi"`, `"km"`, or `"m"`) applied when creating new Cardio entries.
  */
 @Composable
 fun WorkoutsScreen(
     modifier: Modifier = Modifier,
     weightUnit: String = WeightUnits.DEFAULT,
+    distanceUnit: String = DistanceUnits.DEFAULT,
     viewModel: WorkoutsViewModel = viewModel(
         factory = WorkoutsViewModelFactory(LocalContext.current)
     )
@@ -150,7 +154,7 @@ fun WorkoutsScreen(
                                 exercise = workout,
                                 onClick = {
                                     // Rest-day cards have no editable fields.
-                                    if (workout is WeightExercise) {
+                                    if (workout !is RestExercise) {
                                         viewModel.setWorkoutToEdit(workout)
                                     }
                                 }
@@ -171,29 +175,15 @@ fun WorkoutsScreen(
             // Rest-day restriction applies only when adding a new entry, not editing an existing one.
             isRestDay = editing == null && isRestDay,
             // Preserve the exercise's saved unit when editing instead of overriding with the global default.
-            weightUnit = editing?.weightUnit ?: weightUnit,
+            weightUnit = (editing as? StrengthExercise)?.weightUnit ?: weightUnit,
+            distanceUnit = (editing as? CardioExercise)?.distanceUnit ?: distanceUnit,
             exerciseToEdit = editing,
             onDismiss = {
                 viewModel.showAddModal(false)
                 viewModel.setWorkoutToEdit(null)
             },
-            onSave = { name, weight, sets, reps, unit, notes ->
-                if (editing != null) {
-                    viewModel.updateWorkout(
-                        editing.copy(
-                            name = name,
-                            // Keep previous values if a field cannot be parsed as an integer.
-                            weight = (weight.toIntOrNull() ?: editing.weight).coerceAtLeast(0),
-                            weightUnit = unit,
-                            sets = (sets.toIntOrNull() ?: editing.sets).coerceAtLeast(0),
-                            reps = (reps.toIntOrNull() ?: editing.reps).coerceAtLeast(0),
-                            notes = notes
-                        )
-                    )
-                    viewModel.setWorkoutToEdit(null)
-                } else {
-                    viewModel.addWorkout(name, weight, sets, reps, unit, notes)
-                }
+            onSave = { exercise ->
+                viewModel.saveExercise(exercise)
             },
             onAddRestDay = {
                 viewModel.onAddRestDayRequested()

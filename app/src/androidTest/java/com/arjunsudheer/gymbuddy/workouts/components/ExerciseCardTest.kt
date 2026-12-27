@@ -3,8 +3,12 @@ package com.arjunsudheer.gymbuddy.workouts.components
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
+import com.arjunsudheer.gymbuddy.workouts.models.CardioExercise
+import com.arjunsudheer.gymbuddy.workouts.models.FlexibilityExercise
+import com.arjunsudheer.gymbuddy.workouts.models.MindBodyExercise
+import com.arjunsudheer.gymbuddy.workouts.models.OtherExercise
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
-import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
+import com.arjunsudheer.gymbuddy.workouts.models.StrengthExercise
 import org.junit.Rule
 import org.junit.Test
 
@@ -14,55 +18,111 @@ class ExerciseCardTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun weightExerciseCard_displaysLbs_whenUnitIsLbs() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "lbs")
+    fun strengthExerciseCard_displaysLbs_andIcon() {
+        val exercise = StrengthExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "lbs")
 
         composeTestRule.setContent {
             GymbuddyTheme {
-                WeightExerciseCard(
-                    workout = exercise,
-                    onClick = {}
-                )
+                StrengthExerciseCard(workout = exercise, onClick = {})
             }
         }
 
         composeTestRule.onNodeWithText("Bench Press").assertIsDisplayed()
         composeTestRule.onNodeWithText("60 lbs • 3 sets • 10 reps").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Strength").assertIsDisplayed()
     }
 
     @Test
-    fun weightExerciseCard_displaysKg_whenUnitIsKg() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "kg")
-
-        composeTestRule.setContent {
-            GymbuddyTheme {
-                WeightExerciseCard(
-                    workout = exercise,
-                    onClick = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("60 kg • 3 sets • 10 reps").assertIsDisplayed()
-    }
-
-    @Test
-    fun weightExerciseCard_displaysNotes_andInvokesOnClick() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "Pause reps", weightUnit = "kg")
+    fun strengthExerciseCard_displaysKg_andInvokesOnClick() {
+        val exercise = StrengthExercise(1, "Bench Press", 3, 10, 60, "Pause reps", weightUnit = "kg")
         var clicked = false
 
         composeTestRule.setContent {
             GymbuddyTheme {
-                WeightExerciseCard(
-                    workout = exercise,
-                    onClick = { clicked = true }
-                )
+                StrengthExerciseCard(workout = exercise, onClick = { clicked = true })
             }
         }
 
+        composeTestRule.onNodeWithText("60 kg • 3 sets • 10 reps").assertIsDisplayed()
         composeTestRule.onNodeWithText("Pause reps").assertIsDisplayed()
         composeTestRule.onNodeWithText("Bench Press").performClick()
         assert(clicked)
+    }
+
+    @Test
+    fun cardioExerciseCard_formatsOptionalMetricsWithoutDanglingSeparator() {
+        val exercise = CardioExercise(2, "Outdoor Run", durationMinutes = 30, distance = 5.0, distanceUnit = "km")
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                CardioExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("Outdoor Run").assertIsDisplayed()
+        composeTestRule.onNodeWithText("30 min • 5 km").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Cardio").assertIsDisplayed()
+    }
+
+    @Test
+    fun cardioExerciseCard_omitsSummaryWhenOptionalMetricsEmpty() {
+        val exercise = CardioExercise(3, "Spin Class", notes = "High energy")
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                CardioExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("Spin Class").assertIsDisplayed()
+        composeTestRule.onNodeWithText("High energy").assertIsDisplayed()
+        composeTestRule.onNodeWithText("•", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun flexibilityExerciseCard_displaysDurationAndTargetArea() {
+        val exercise = FlexibilityExercise(4, "Hamstring Stretch", durationMinutes = 15, targetArea = "Lower Body")
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                FlexibilityExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("Hamstring Stretch").assertIsDisplayed()
+        composeTestRule.onNodeWithText("15 min • Lower Body").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Flexibility / Mobility").assertIsDisplayed()
+    }
+
+    @Test
+    fun mindBodyExerciseCard_displaysDurationAndIcon() {
+        val exercise = MindBodyExercise(5, "Vinyasa Flow", durationMinutes = 45, notes = "Morning")
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                MindBodyExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("Vinyasa Flow").assertIsDisplayed()
+        composeTestRule.onNodeWithText("45 min").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Morning").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Mind / Body").assertIsDisplayed()
+    }
+
+    @Test
+    fun otherExerciseCard_displaysNameNotesAndIcon() {
+        val exercise = OtherExercise(6, "Sauna", notes = "20 min recovery")
+
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                OtherExerciseCard(workout = exercise, onClick = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("Sauna").assertIsDisplayed()
+        composeTestRule.onNodeWithText("20 min recovery").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Other").assertIsDisplayed()
     }
 
     @Test

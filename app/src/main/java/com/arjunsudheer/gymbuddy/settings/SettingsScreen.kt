@@ -29,15 +29,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arjunsudheer.gymbuddy.workouts.models.DistanceUnits
 import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 
 /**
- * Settings screen allowing the user to choose the default weight unit (`"lbs"` or `"kg"`).
+ * Settings screen allowing the user to choose default weight and distance units.
  */
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val weightUnit by viewModel.weightUnit.collectAsState()
-    var expanded by remember { mutableStateOf(false) }
+    val distanceUnit by viewModel.distanceUnit.collectAsState()
 
     Column(
         modifier = Modifier
@@ -53,52 +54,79 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Default Weight Unit",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
+        UnitSettingRow(
+            label = "Default Weight Unit",
+            selectedUnit = weightUnit,
+            options = WeightUnits.all,
+            onUnitSelected = { viewModel.setWeightUnit(it) }
+        )
 
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded },
-                modifier = Modifier.width(112.dp)
-            ) {
-                // readOnly + no-op onValueChange restricts input to the dropdown options while
-                // PrimaryNotEditable marks the field as the accessible menu anchor.
-                OutlinedTextField(
-                    value = weightUnit,
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    modifier = Modifier
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
+        Spacer(modifier = Modifier.height(20.dp))
+
+        UnitSettingRow(
+            label = "Default Distance Unit",
+            selectedUnit = distanceUnit,
+            options = DistanceUnits.all,
+            onUnitSelected = { viewModel.setDistanceUnit(it) }
+        )
+    }
+}
+
+@Composable
+private fun UnitSettingRow(
+    label: String,
+    selectedUnit: String,
+    options: List<String>,
+    onUnitSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded },
+            modifier = Modifier.width(112.dp)
+        ) {
+            // readOnly + no-op onValueChange restricts input to the dropdown options while
+            // PrimaryNotEditable marks the field as the accessible menu anchor.
+            OutlinedTextField(
+                value = selectedUnit,
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
                 )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    WeightUnits.all.forEach { unit ->
-                        DropdownMenuItem(
-                            text = { Text(unit) },
-                            onClick = {
-                                viewModel.setWeightUnit(unit)
-                                expanded = false
-                            }
-                        )
-                    }
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { unit ->
+                    DropdownMenuItem(
+                        text = { Text(unit) },
+                        onClick = {
+                            onUnitSelected(unit)
+                            expanded = false
+                        }
+                    )
                 }
             }
         }

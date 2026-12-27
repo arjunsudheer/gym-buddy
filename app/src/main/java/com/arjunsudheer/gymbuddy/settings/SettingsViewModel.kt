@@ -2,6 +2,7 @@ package com.arjunsudheer.gymbuddy.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arjunsudheer.gymbuddy.workouts.models.DistanceUnits
 import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,16 @@ class SettingsViewModel(
         )
 
     /**
+     * Current default distance unit (`"mi"`, `"km"`, or `"m"`).
+     */
+    val distanceUnit: StateFlow<String> = repository.distanceUnit
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = DistanceUnits.DEFAULT
+        )
+
+    /**
      * Updates the persisted default weight unit asynchronously.
      *
      * @param unit Unit label to store (e.g., `"lbs"` or `"kg"`).
@@ -36,6 +47,17 @@ class SettingsViewModel(
     fun setWeightUnit(unit: String) {
         viewModelScope.launch {
             repository.setWeightUnit(unit)
+        }
+    }
+
+    /**
+     * Updates the persisted default distance unit asynchronously.
+     *
+     * @param unit Unit label to store (e.g., `"mi"`, `"km"`, or `"m"`).
+     */
+    fun setDistanceUnit(unit: String) {
+        viewModelScope.launch {
+            repository.setDistanceUnit(unit)
         }
     }
 }

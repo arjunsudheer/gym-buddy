@@ -24,11 +24,13 @@ class SettingsViewModelTest {
     private val repository: SettingsRepository = mockk(relaxed = true)
     private lateinit var viewModel: SettingsViewModel
     private val weightUnitFlow = MutableStateFlow("lbs")
+    private val distanceUnitFlow = MutableStateFlow("mi")
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         every { repository.weightUnit } returns weightUnitFlow
+        every { repository.distanceUnit } returns distanceUnitFlow
         viewModel = SettingsViewModel(repository)
     }
 
@@ -42,9 +44,9 @@ class SettingsViewModelTest {
         backgroundScope.launch(testDispatcher) {
             viewModel.weightUnit.collect {}
         }
-        
+
         assertEquals("lbs", viewModel.weightUnit.value)
-        
+
         weightUnitFlow.value = "kg"
         assertEquals("kg", viewModel.weightUnit.value)
     }
@@ -53,5 +55,23 @@ class SettingsViewModelTest {
     fun `setWeightUnit calls repository`() = runTest {
         viewModel.setWeightUnit("kg")
         coVerify { repository.setWeightUnit("kg") }
+    }
+
+    @Test
+    fun `initial distance unit is emitted from repository`() = runTest {
+        backgroundScope.launch(testDispatcher) {
+            viewModel.distanceUnit.collect {}
+        }
+
+        assertEquals("mi", viewModel.distanceUnit.value)
+
+        distanceUnitFlow.value = "km"
+        assertEquals("km", viewModel.distanceUnit.value)
+    }
+
+    @Test
+    fun `setDistanceUnit calls repository`() = runTest {
+        viewModel.setDistanceUnit("m")
+        coVerify { repository.setDistanceUnit("m") }
     }
 }
