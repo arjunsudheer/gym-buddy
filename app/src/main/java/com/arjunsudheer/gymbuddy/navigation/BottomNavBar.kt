@@ -19,6 +19,7 @@ import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
 fun BottomNavBar(navController: NavController) {
     val items = listOf(
         BottomNavItem.Workouts,
+        BottomNavItem.Timers,
         BottomNavItem.Settings
     )
     val navBackStackEntry by navController.currentBackStackEntryAsState()

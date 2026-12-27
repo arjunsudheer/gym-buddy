@@ -21,6 +21,9 @@ import com.arjunsudheer.gymbuddy.navigation.BottomNavBar
 import com.arjunsudheer.gymbuddy.settings.SettingsScreen
 import com.arjunsudheer.gymbuddy.settings.SettingsViewModel
 import com.arjunsudheer.gymbuddy.settings.SettingsViewModelFactory
+import com.arjunsudheer.gymbuddy.timers.TimersScreen
+import com.arjunsudheer.gymbuddy.timers.TimersViewModel
+import com.arjunsudheer.gymbuddy.timers.TimersViewModelFactory
 import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
 import com.arjunsudheer.gymbuddy.workouts.WorkoutsScreen
 
@@ -52,6 +55,9 @@ fun MainScreen() {
     val settingsViewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModelFactory(context)
     )
+    val timersViewModel: TimersViewModel = viewModel(
+        factory = TimersViewModelFactory(context)
+    )
     val weightUnit by settingsViewModel.weightUnit.collectAsState()
 
     Scaffold(
@@ -69,6 +75,9 @@ fun MainScreen() {
         ) {
             composable(BottomNavItem.Workouts.route) { 
                 WorkoutsScreen(weightUnit = weightUnit) 
+            }
+            composable(BottomNavItem.Timers.route) {
+                TimersScreen(viewModel = timersViewModel)
             }
             composable(BottomNavItem.Settings.route) {
                 SettingsScreen(viewModel = settingsViewModel)

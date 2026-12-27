@@ -49,6 +49,7 @@ class NavigationUITest {
                     startDestination = "workouts"
                 ) {
                     composable("workouts") {}
+                    composable("timers") {}
                     composable("settings") {}
                 }
                 BottomNavBar(navController = navController)
@@ -56,7 +57,13 @@ class NavigationUITest {
         }
 
         composeTestRule.onNodeWithText("Workouts").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Timers").assertIsDisplayed()
         composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+
+        val workoutsLeft = composeTestRule.onNodeWithText("Workouts").fetchSemanticsNode().boundsInRoot.left
+        val timersLeft = composeTestRule.onNodeWithText("Timers").fetchSemanticsNode().boundsInRoot.left
+        val settingsLeft = composeTestRule.onNodeWithText("Settings").fetchSemanticsNode().boundsInRoot.left
+        assert(workoutsLeft < timersLeft && timersLeft < settingsLeft)
     }
 
     @Test
@@ -69,6 +76,7 @@ class NavigationUITest {
                     startDestination = "workouts"
                 ) {
                     composable("workouts") {}
+                    composable("timers") {}
                     composable("settings") {}
                 }
                 BottomNavBar(navController = navController)
@@ -76,6 +84,7 @@ class NavigationUITest {
         }
 
         composeTestRule.onNodeWithText("Workouts").performClick()
+        composeTestRule.onNodeWithText("Timers").performClick()
         composeTestRule.onNodeWithText("Settings").performClick()
     }
 }
