@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arjunsudheer.gymbuddy.workouts.models.WeekDay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -40,26 +41,6 @@ private data class WeekDayOption(
     val key: String,
     val fullName: String,
     val dateLabel: String
-)
-
-private val shortToCalendarDay = mapOf(
-    "Sun" to Calendar.SUNDAY,
-    "Mon" to Calendar.MONDAY,
-    "Tue" to Calendar.TUESDAY,
-    "Wed" to Calendar.WEDNESDAY,
-    "Thu" to Calendar.THURSDAY,
-    "Fri" to Calendar.FRIDAY,
-    "Sat" to Calendar.SATURDAY
-)
-
-private val shortToFullDay = mapOf(
-    "Sun" to "Sunday",
-    "Mon" to "Monday",
-    "Tue" to "Tuesday",
-    "Wed" to "Wednesday",
-    "Thu" to "Thursday",
-    "Fri" to "Friday",
-    "Sat" to "Saturday"
 )
 
 /**
@@ -76,10 +57,10 @@ private fun buildCurrentWeekOptions(days: List<String>): List<WeekDayOption> {
     }
 
     return days.map { day ->
-        val fullName = shortToFullDay[day] ?: day
-        val calendarDay = shortToCalendarDay[day]
-        val dateLabel = if (calendarDay != null) {
-            val offsetFromSunday = calendarDay - Calendar.SUNDAY
+        val weekDay = WeekDay.fromShortName(day)
+        val fullName = weekDay?.fullName ?: day
+        val dateLabel = if (weekDay != null) {
+            val offsetFromSunday = weekDay.calendarDay - Calendar.SUNDAY
             val date = (weekStart.clone() as Calendar).apply {
                 add(Calendar.DAY_OF_YEAR, offsetFromSunday)
             }

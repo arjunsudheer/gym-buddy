@@ -2,6 +2,7 @@ package com.arjunsudheer.gymbuddy.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -24,7 +25,7 @@ class SettingsViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "lbs"
+            initialValue = WeightUnits.DEFAULT
         )
 
     /**

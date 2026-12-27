@@ -43,7 +43,6 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
     lint {
@@ -104,9 +103,6 @@ android {
 }
 
 kotlin {
-    compilerOptions {
-        optIn.add("kotlin.RequiresOptIn")
-    }
     jvmToolchain(21)
 }
 
@@ -137,16 +133,12 @@ dependencies {
     implementation(libs.androidx.room.ktx) // For coroutines support
     // Lifecycle
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    // For collectAsState
-    implementation(libs.androidx.lifecycle.common.java8)
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.turbine)
-    testImplementation(libs.androidx.core.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core.ktx)
 }

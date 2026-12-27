@@ -1,6 +1,5 @@
 package com.arjunsudheer.gymbuddy.workouts
 
-import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +41,7 @@ import com.arjunsudheer.gymbuddy.workouts.components.RestDayConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.WorkoutCard
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 
 /**
  * Main screen displaying the selected day's workouts, swipe-to-delete actions, and add/edit dialogs.
@@ -51,9 +51,9 @@ import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 @Composable
 fun WorkoutsScreen(
     modifier: Modifier = Modifier,
-    weightUnit: String = "lbs",
+    weightUnit: String = WeightUnits.DEFAULT,
     viewModel: WorkoutsViewModel = viewModel(
-        factory = WorkoutsViewModelFactory(LocalContext.current.applicationContext as Application)
+        factory = WorkoutsViewModelFactory(LocalContext.current)
     )
 ) {
     val workouts by viewModel.workoutsForSelectedDay.collectAsState()
@@ -71,7 +71,7 @@ fun WorkoutsScreen(
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("Add Workout") },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.Black,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(16.dp)
             )
         },

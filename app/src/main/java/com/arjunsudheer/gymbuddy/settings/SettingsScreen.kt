@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 
 /**
  * Settings screen allowing the user to choose the default weight unit (`"lbs"` or `"kg"`).
@@ -37,7 +38,6 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val weightUnit by viewModel.weightUnit.collectAsState()
     var expanded by remember { mutableStateOf(false) }
-    val weightUnitOptions = listOf("lbs", "kg")
 
     Column(
         modifier = Modifier
@@ -90,7 +90,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
-                    weightUnitOptions.forEach { unit ->
+                    WeightUnits.all.forEach { unit ->
                         DropdownMenuItem(
                             text = { Text(unit) },
                             onClick = {

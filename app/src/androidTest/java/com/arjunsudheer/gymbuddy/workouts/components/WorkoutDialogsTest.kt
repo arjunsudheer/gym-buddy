@@ -304,4 +304,26 @@ class WorkoutDialogsTest {
         composeTestRule.onNodeWithText("Must be positive").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save Exercise").assertIsNotEnabled()
     }
+
+    @Test
+    fun addExerciseModal_saveButtonDisabled_whenFieldContainsOnlyMinus() {
+        composeTestRule.setContent {
+            GymbuddyTheme {
+                AddExerciseModal(
+                    isRestDay = false,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _, _ -> },
+                    onAddRestDay = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Exercise Name").performTextInput("Bench Press")
+        composeTestRule.onNodeWithText("Weight").performTextInput("-")
+        composeTestRule.onNodeWithText("Sets").performTextInput("3")
+        composeTestRule.onNodeWithText("Reps").performTextInput("10")
+
+        composeTestRule.onNodeWithText("Must be positive").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save Exercise").assertIsNotEnabled()
+    }
 }

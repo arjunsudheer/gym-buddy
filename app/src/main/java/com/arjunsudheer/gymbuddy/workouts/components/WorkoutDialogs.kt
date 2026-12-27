@@ -43,6 +43,27 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arjunsudheer.gymbuddy.workouts.models.PopularExercises
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
+
+private const val TYPE_WEIGHT_EXERCISE = "Weight Exercise"
+private const val TYPE_REST_DAY = "Rest Day"
+
+/**
+ * Validates a bounded non-negative integer input string.
+ *
+ * Returns `null` when empty or valid; otherwise returns a user-facing error message so the field's
+ * error border, helper text, and Save button enablement always stay in sync.
+ */
+private fun boundedNumberError(raw: String, maxValue: Int, maxMessage: String): String? {
+    if (raw.isEmpty()) return null
+    val parsed = raw.toIntOrNull()
+    return when {
+        raw.startsWith("-") || (parsed != null && parsed < 0) -> "Must be positive"
+        parsed == null -> "Invalid number"
+        parsed > maxValue -> maxMessage
+        else -> null
+    }
+}
 
 /**
  * Modal dialog for adding a new exercise, editing an existing [WeightExercise], or marking a day
@@ -58,7 +79,7 @@ import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 @Composable
 fun AddExerciseModal(
     isRestDay: Boolean = false,
-    weightUnit: String = "lbs",
+    weightUnit: String = WeightUnits.DEFAULT,
     exerciseToEdit: WeightExercise? = null,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String) -> Unit,
@@ -74,15 +95,13 @@ fun AddExerciseModal(
     var selectedWeightUnit by remember(exerciseToEdit, weightUnit) {
         mutableStateOf(exerciseToEdit?.weightUnit ?: weightUnit)
     }
-    var unitExpanded by remember { mutableStateOf(false) }
-    val weightUnitOptions = listOf("lbs", "kg")
     var sets by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.sets?.toString() ?: "") }
     var reps by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.reps?.toString() ?: "") }
     var notes by remember(exerciseToEdit) { mutableStateOf(exerciseToEdit?.notes ?: "") }
     var exerciseType by remember(exerciseToEdit, isRestDay) {
-        mutableStateOf(if (!isEditing && isRestDay) "Rest Day" else "Weight Exercise")
+        mutableStateOf(if (!isEditing && isRestDay) TYPE_REST_DAY else TYPE_WEIGHT_EXERCISE)
     }
-    var expanded by remember { mutableStateOf(false) }
+    var typeExpanded by remember { mutableStateOf(false) }
 
     val trimmedName = name.trim()
     val isExactMatch = remember(trimmedName) {
@@ -90,27 +109,17 @@ fun AddExerciseModal(
     }
     // Hide the dropdown once the input exactly matches a known exercise name.
     val suggestions = remember(trimmedName, showSuggestions, isExactMatch) {
-        if (showSuggestions && !isExactMatch) {
-            PopularExercises.search(trimmedName)
-        } else {
-            emptyList()
-        }
+        if (showSuggestions && !isExactMatch) PopularExercises.search(trimmedName) else emptyList()
     }
 
-    val weightVal = weight.toIntOrNull() ?: 0
-    // 907 kg is the floor of 2000 lbs (~907.18 kg), keeping limits equivalent across units and
-    // safely below the DB trigger's hard cap of 2000.
-    val maxWeight = if (selectedWeightUnit == "lbs") 2000 else 907
-    // Checking length > 1 avoids flagging a bare "-" as an error state while typing.
-    val isWeightError = weight.isNotEmpty() && (weightVal !in 0..maxWeight || (weight.startsWith("-") && weight.length > 1))
-    val setsVal = sets.toIntOrNull() ?: 0
-    val isSetsError = sets.isNotEmpty() && (setsVal !in 0..100 || (sets.startsWith("-") && sets.length > 1))
-    val repsVal = reps.toIntOrNull() ?: 0
-    val isRepsError = reps.isNotEmpty() && (repsVal !in 0..100 || (reps.startsWith("-") && reps.length > 1))
+    val maxWeight = WeightUnits.maxWeightFor(selectedWeightUnit)
+    val weightError = boundedNumberError(weight, maxWeight, "Max weight is $maxWeight")
+    val setsError = boundedNumberError(sets, WeightUnits.MAX_SETS, "Max ${WeightUnits.MAX_SETS}")
+    val repsError = boundedNumberError(reps, WeightUnits.MAX_REPS, "Max ${WeightUnits.MAX_REPS}")
 
     val scrollState = rememberScrollState()
 
-    // Block back-press and outside-tap dismissal so users exit explicitly via Cancel or Save.
+    // Block back-press and outside-tap dismissal to avoid accidental loss of input.
     Dialog(
         onDismissRequest = { },
         properties = DialogProperties(
@@ -142,8 +151,8 @@ fun AddExerciseModal(
 
                 if (!isEditing) {
                     ExposedDropdownMenuBox(
-                        expanded = expanded,
-                        onExpandedChange = { expanded = !expanded },
+                        expanded = typeExpanded,
+                        onExpandedChange = { typeExpanded = !typeExpanded },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
@@ -151,7 +160,7 @@ fun AddExerciseModal(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Exercise Type") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                                 .fillMaxWidth(),
@@ -162,21 +171,21 @@ fun AddExerciseModal(
                             )
                         )
                         ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false }
+                            expanded = typeExpanded,
+                            onDismissRequest = { typeExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Weight Exercise") },
+                                text = { Text(TYPE_WEIGHT_EXERCISE) },
                                 onClick = {
-                                    exerciseType = "Weight Exercise"
-                                    expanded = false
+                                    exerciseType = TYPE_WEIGHT_EXERCISE
+                                    typeExpanded = false
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Rest Day") },
+                                text = { Text(TYPE_REST_DAY) },
                                 onClick = {
-                                    exerciseType = "Rest Day"
-                                    expanded = false
+                                    exerciseType = TYPE_REST_DAY
+                                    typeExpanded = false
                                 }
                             )
                         }
@@ -185,7 +194,7 @@ fun AddExerciseModal(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                if (exerciseType == "Weight Exercise") {
+                if (exerciseType == TYPE_WEIGHT_EXERCISE) {
                     if (!isEditing && isRestDay) {
                         Text(
                             text = "Cannot add exercises as this day is marked as a rest day.",
@@ -207,34 +216,13 @@ fun AddExerciseModal(
                         )
 
                         if (suggestions.isNotEmpty()) {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Column {
-                                    suggestions.forEachIndexed { index, suggestion ->
-                                        Text(
-                                            text = suggestion,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    name = suggestion
-                                                    showSuggestions = false
-                                                }
-                                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                                        )
-                                        if (index < suggestions.lastIndex) {
-                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        }
-                                    }
+                            ExerciseSuggestionsList(
+                                suggestions = suggestions,
+                                onSelect = { selected ->
+                                    name = selected
+                                    showSuggestions = false
                                 }
-                            }
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -244,94 +232,37 @@ fun AddExerciseModal(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            OutlinedTextField(
+                            BoundedNumberField(
                                 value = weight,
                                 onValueChange = { weight = it },
-                                label = { Text("Weight") },
-                                modifier = Modifier.weight(1f),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = RoundedCornerShape(12.dp),
-                                singleLine = true,
-                                isError = isWeightError,
-                                supportingText = {
-                                    if (weightVal > maxWeight) {
-                                        Text(text = "Max weight is $maxWeight", color = MaterialTheme.colorScheme.error)
-                                    } else if (weightVal < 0 || weight.startsWith("-")) {
-                                        Text(text = "Must be positive", color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
+                                label = "Weight",
+                                errorMessage = weightError,
+                                modifier = Modifier.weight(1f)
                             )
 
-                            ExposedDropdownMenuBox(
-                                expanded = unitExpanded,
-                                onExpandedChange = { unitExpanded = !unitExpanded },
+                            WeightUnitDropdown(
+                                selectedUnit = selectedWeightUnit,
+                                onUnitSelected = { selectedWeightUnit = it },
                                 modifier = Modifier.width(104.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedWeightUnit,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Unit") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitExpanded) },
-                                    modifier = Modifier
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                                        .fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    singleLine = true
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = unitExpanded,
-                                    onDismissRequest = { unitExpanded = false }
-                                ) {
-                                    weightUnitOptions.forEach { unit ->
-                                        DropdownMenuItem(
-                                            text = { Text(unit) },
-                                            onClick = {
-                                                selectedWeightUnit = unit
-                                                unitExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            BoundedNumberField(
                                 value = sets,
                                 onValueChange = { sets = it },
-                                label = { Text("Sets") },
-                                modifier = Modifier.weight(1f),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = RoundedCornerShape(12.dp),
-                                singleLine = true,
-                                isError = isSetsError,
-                                supportingText = {
-                                    if (setsVal > 100) {
-                                        Text(text = "Max 100", color = MaterialTheme.colorScheme.error)
-                                    } else if (setsVal < 0 || sets.startsWith("-")) {
-                                        Text(text = "Must be positive", color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
+                                label = "Sets",
+                                errorMessage = setsError,
+                                modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            BoundedNumberField(
                                 value = reps,
                                 onValueChange = { reps = it },
-                                label = { Text("Reps") },
-                                modifier = Modifier.weight(1f),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = RoundedCornerShape(12.dp),
-                                singleLine = true,
-                                isError = isRepsError,
-                                supportingText = {
-                                    if (repsVal > 100) {
-                                        Text(text = "Max 100", color = MaterialTheme.colorScheme.error)
-                                    } else if (repsVal < 0 || reps.startsWith("-")) {
-                                        Text(text = "Must be positive", color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
+                                label = "Reps",
+                                errorMessage = repsError,
+                                modifier = Modifier.weight(1f)
                             )
                         }
 
@@ -358,19 +289,19 @@ fun AddExerciseModal(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 val isWeightFormValid = name.isNotBlank() &&
-                    weight.isNotBlank() && !isWeightError &&
-                    sets.isNotBlank() && !isSetsError &&
-                    reps.isNotBlank() && !isRepsError
+                    weight.isNotBlank() && weightError == null &&
+                    sets.isNotBlank() && setsError == null &&
+                    reps.isNotBlank() && repsError == null
 
                 val isButtonEnabled = when {
                     isEditing -> isWeightFormValid
-                    exerciseType == "Weight Exercise" -> !isRestDay && isWeightFormValid
+                    exerciseType == TYPE_WEIGHT_EXERCISE -> !isRestDay && isWeightFormValid
                     else -> !isRestDay
                 }
 
                 Button(
                     onClick = {
-                        if (exerciseType == "Weight Exercise") {
+                        if (exerciseType == TYPE_WEIGHT_EXERCISE) {
                             onSave(name, weight, sets, reps, selectedWeightUnit, notes)
                         } else {
                             onAddRestDay()
@@ -387,7 +318,7 @@ fun AddExerciseModal(
                     Text(
                         text = when {
                             isEditing -> "Save Changes"
-                            exerciseType == "Weight Exercise" -> "Save Exercise"
+                            exerciseType == TYPE_WEIGHT_EXERCISE -> "Save Exercise"
                             else -> "Set Rest Day"
                         }
                     )
@@ -396,6 +327,103 @@ fun AddExerciseModal(
                 TextButton(onClick = onDismiss) {
                     Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseSuggestionsList(
+    suggestions: List<String>,
+    onSelect: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.background,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column {
+            suggestions.forEachIndexed { index, suggestion ->
+                Text(
+                    text = suggestion,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(suggestion) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+                if (index < suggestions.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoundedNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    errorMessage: String?,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = modifier,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(12.dp),
+        singleLine = true,
+        isError = errorMessage != null,
+        supportingText = errorMessage?.let { message ->
+            { Text(text = message, color = MaterialTheme.colorScheme.error) }
+        }
+    )
+}
+
+@Composable
+private fun WeightUnitDropdown(
+    selectedUnit: String,
+    onUnitSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = selectedUnit,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Unit") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            WeightUnits.all.forEach { unit ->
+                DropdownMenuItem(
+                    text = { Text(unit) },
+                    onClick = {
+                        onUnitSelected(unit)
+                        expanded = false
+                    }
+                )
             }
         }
     }
@@ -410,7 +438,7 @@ fun DeleteConfirmationDialog(
     onConfirm: () -> Unit
 ) {
     AlertDialog(
-        // Require explicit Remove or Cancel confirmation instead of implicit dismissal.
+        // Require explicit Remove or Cancel confirmation to prevent mispresses.
         onDismissRequest = { },
         properties = DialogProperties(
             dismissOnBackPress = false,

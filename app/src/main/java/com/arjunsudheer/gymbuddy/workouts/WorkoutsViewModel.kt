@@ -1,12 +1,13 @@
 package com.arjunsudheer.gymbuddy.workouts
 
-import android.app.Application
-import java.util.Calendar
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arjunsudheer.gymbuddy.workouts.models.Exercise
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeekDay
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
+import java.util.Calendar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,38 +22,25 @@ import kotlinx.coroutines.launch
  * under full weekday names (`"Sunday"`–`"Saturday"`).
  */
 class WorkoutsViewModel(
-    application: Application,
     private val workoutDao: WorkoutDao
-) : AndroidViewModel(application) {
+) : ViewModel() {
 
     /** Short weekday keys shown in the day selector, ordered Sunday through Saturday. */
-    val daysOfWeek =
-        listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    val daysOfWeek: List<String> = WeekDay.entries.map { it.shortName }
 
-    private val fullDaysOfWeek =
-        listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
-
-    private val dayMapping = daysOfWeek.zip(fullDaysOfWeek).toMap()
-
-    // Calendar.DAY_OF_WEEK is 1-based (SUNDAY = 1), so subtract 1 to index into daysOfWeek.
     private val _selectedDay = MutableStateFlow(
-        daysOfWeek[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
+        WeekDay.fromCalendarDay(Calendar.getInstance().get(Calendar.DAY_OF_WEEK)).shortName
     )
     val selectedDay: StateFlow<String> = _selectedDay
 
     private val _workoutsByDay = MutableStateFlow<Map<String, List<WorkoutEntity>>>(emptyMap())
 
-    /**
-     * Domain exercises for the currently selected day.
-     *
-     * Uses [SharingStarted.Lazily] so collection starts on first subscriber and remains active
-     * for the ViewModel's lifetime, keeping `.value` current for actions like [onAddRestDayRequested].
-     */
+    /** Domain exercises for the currently selected day. */
     val workoutsForSelectedDay: StateFlow<List<Exercise>> = combine(
         _selectedDay,
         _workoutsByDay
     ) { selected, allWorkouts ->
-        val fullDay = dayMapping[selected] ?: "Monday"
+        val fullDay = requireFullDayName(selected)
         allWorkouts[fullDay]?.map { it.toDomain() } ?: emptyList()
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -72,11 +60,10 @@ class WorkoutsViewModel(
         // Combine all 7 per-day Room Flows into a single map keyed by full weekday name so
         // switching days is an instant in-memory lookup rather than restarting a DB query.
         viewModelScope.launch {
-            val flows = fullDaysOfWeek.map { day ->
-                workoutDao.getWorkoutsForDay(day)
-            }
+            val fullDays = WeekDay.entries.map { it.fullName }
+            val flows = fullDays.map { day -> workoutDao.getWorkoutsForDay(day) }
             combine(flows) { lists ->
-                fullDaysOfWeek.zip(lists).toMap()
+                fullDays.zip(lists).toMap()
             }.collect { combinedMap ->
                 _workoutsByDay.value = combinedMap
             }
@@ -85,8 +72,11 @@ class WorkoutsViewModel(
 
     /**
      * Selects the active weekday tab using its short key (e.g., `"Mon"`).
+     *
+     * @throws IllegalArgumentException if [day] is not one of [daysOfWeek].
      */
     fun selectDay(day: String) {
+        requireFullDayName(day)
         _selectedDay.value = day
     }
 
@@ -128,11 +118,11 @@ class WorkoutsViewModel(
         weight: String,
         sets: String,
         reps: String,
-        weightUnit: String = "lbs",
+        weightUnit: String = WeightUnits.DEFAULT,
         notes: String = ""
     ) {
         viewModelScope.launch {
-            val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
+            val fullDay = requireFullDayName(_selectedDay.value)
             workoutDao.insertWorkout(
                 WorkoutEntity(
                     dayOfWeek = fullDay,
@@ -154,7 +144,10 @@ class WorkoutsViewModel(
      * before clearing existing entries.
      */
     fun onAddRestDayRequested() {
-        if (workoutsForSelectedDay.value.isNotEmpty()) {
+        val fullDay = requireFullDayName(_selectedDay.value)
+        // Read directly from _workoutsByDay so behavior does not depend on whether the lazy
+        // workoutsForSelectedDay StateFlow currently has an active collector.
+        if (_workoutsByDay.value[fullDay].orEmpty().isNotEmpty()) {
             _showRestDayConfirmation.value = true
         } else {
             addRestDay()
@@ -167,7 +160,7 @@ class WorkoutsViewModel(
      */
     fun addRestDay() {
         viewModelScope.launch {
-            val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
+            val fullDay = requireFullDayName(_selectedDay.value)
             workoutDao.deleteAllWorkoutsForDay(fullDay)
             workoutDao.insertWorkout(
                 WorkoutEntity(
@@ -185,7 +178,7 @@ class WorkoutsViewModel(
      */
     fun deleteWorkout(exercise: Exercise) {
         viewModelScope.launch {
-            val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
+            val fullDay = requireFullDayName(_selectedDay.value)
             // Room's @Delete matches rows solely by primary key (id), so a stub entity is sufficient.
             workoutDao.deleteWorkout(
                 WorkoutEntity(
@@ -200,11 +193,12 @@ class WorkoutsViewModel(
     /**
      * Replaces the stored row matching [exercise]'s `id` on the currently selected day.
      */
-    fun updateWorkout(exercise: Exercise) {
+    fun updateWorkout(exercise: WeightExercise) {
         viewModelScope.launch {
-            val fullDay = dayMapping[_selectedDay.value] ?: "Monday"
-            val entity = when (exercise) {
-                is WeightExercise -> WorkoutEntity(
+            val fullDay = requireFullDayName(_selectedDay.value)
+            // insertWorkout uses OnConflictStrategy.REPLACE, updating the existing row in place.
+            workoutDao.insertWorkout(
+                WorkoutEntity(
                     id = exercise.id,
                     dayOfWeek = fullDay,
                     exerciseName = exercise.name,
@@ -215,17 +209,14 @@ class WorkoutsViewModel(
                     notes = exercise.notes,
                     type = "WEIGHT"
                 )
-                is RestExercise -> WorkoutEntity(
-                    id = exercise.id,
-                    dayOfWeek = fullDay,
-                    exerciseName = exercise.name,
-                    type = "REST"
-                )
-            }
-            // insertWorkout uses OnConflictStrategy.REPLACE, updating the existing row in place.
-            workoutDao.insertWorkout(entity)
+            )
         }
     }
+
+    private fun requireFullDayName(shortDay: String): String =
+        requireNotNull(WeekDay.fromShortName(shortDay)) {
+            "Unknown weekday key: '$shortDay'"
+        }.fullName
 
     private fun WorkoutEntity.toDomain(): Exercise {
         return when (type) {

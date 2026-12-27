@@ -13,6 +13,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -32,13 +33,13 @@ import kotlinx.coroutines.flow.Flow
 data class WorkoutEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val dayOfWeek: String,
-    var exerciseName: String = "",
-    var sets: Int = 0,
-    var reps: Int = 0,
-    var weight: Int = 0,
-    var weightUnit: String = "lbs",
-    var notes: String = "",
-    var type: String = "WEIGHT",
+    val exerciseName: String = "",
+    val sets: Int = 0,
+    val reps: Int = 0,
+    val weight: Int = 0,
+    val weightUnit: String = WeightUnits.DEFAULT,
+    val notes: String = "",
+    val type: String = "WEIGHT",
 )
 
 /**
@@ -49,8 +50,7 @@ interface WorkoutDao {
     /**
      * Inserts a workout row, replacing any existing row with the same [WorkoutEntity.id].
      *
-     * Because [OnConflictStrategy.REPLACE] is used, this method also handles updates. On newly
-     * created databases, inserts are validated by the `validate_workout_bounds` SQLite trigger.
+     * Because [OnConflictStrategy.REPLACE] is used, this method also handles updates.
      *
      * @param workout The workout or rest-day entity to persist.
      */
@@ -118,31 +118,7 @@ abstract class WorkoutsDB : RoomDatabase() {
                     WorkoutsDB::class.java,
                     "workout_database"
                 )
-                    .addCallback(object : Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) {
-                            super.onCreate(db)
-                            // Room annotations cannot express CHECK constraints, so enforce upper
-                            // bounds with a BEFORE INSERT trigger (OnConflictStrategy.REPLACE also
-                            // fires this trigger). Caveat: onCreate does not run for migrated DBs,
-                            // and the raw weight cap of 2000 does not vary by weightUnit (the UI
-                            // applies a stricter 907 cap for kg).
-                            db.execSQL("""
-                                CREATE TRIGGER IF NOT EXISTS validate_workout_bounds
-                                BEFORE INSERT ON workouts
-                                FOR EACH ROW
-                                BEGIN
-                                    SELECT CASE
-                                        WHEN NEW.sets > 100 THEN RAISE(ABORT, 'Sets cannot exceed 100')
-                                        WHEN NEW.reps > 100 THEN RAISE(ABORT, 'Reps cannot exceed 100')
-                                        WHEN NEW.weight > 2000 THEN RAISE(ABORT, 'Weight cannot exceed 2000')
-                                    END;
-                                END;
-                            """.trimIndent())
-                        }
-                    })
                     .addMigrations(MIGRATION_7_8)
-                    // Schema bumps without an explicit Migration wipe local workout data.
-                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance
                 instance

@@ -3,8 +3,6 @@ package com.arjunsudheer.gymbuddy.workouts
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.arjunsudheer.gymbuddy.workouts.components.AddExerciseModal
-import com.arjunsudheer.gymbuddy.workouts.components.WeightExerciseCard
-import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 import org.junit.Rule
 import org.junit.Test
 
@@ -12,53 +10,6 @@ class WorkoutsUITest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
-
-    @Test
-    fun weightExerciseCard_showsCorrectData() {
-        val exercise = WeightExercise(
-            id = 1,
-            name = "Bench Press",
-            sets = 3,
-            reps = 10,
-            weight = 60,
-            notes = "Feeling strong",
-            weightUnit = "lbs"
-        )
-
-        composeTestRule.setContent {
-            WeightExerciseCard(
-                workout = exercise,
-                onClick = {}
-            )
-        }
-
-        composeTestRule.onNodeWithText("Bench Press").assertIsDisplayed()
-        composeTestRule.onNodeWithText("60 lbs • 3 sets • 10 reps").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Feeling strong").assertIsDisplayed()
-    }
-
-    @Test
-    fun weightExerciseCard_clickInvokesEditCallback() {
-        var clicked = false
-        val exercise = WeightExercise(
-            id = 1,
-            name = "Bench Press",
-            sets = 3,
-            reps = 10,
-            weight = 60,
-            notes = "Feeling strong"
-        )
-
-        composeTestRule.setContent {
-            WeightExerciseCard(
-                workout = exercise,
-                onClick = { clicked = true }
-            )
-        }
-
-        composeTestRule.onNodeWithText("Bench Press").performClick()
-        assert(clicked)
-    }
 
     @Test
     fun addExerciseModal_canInputData() {

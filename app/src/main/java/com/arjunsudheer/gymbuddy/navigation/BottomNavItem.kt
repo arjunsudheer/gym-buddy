@@ -9,6 +9,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * Top-level destinations rendered in [BottomNavBar], pairing display metadata with nav routes.
  */
 sealed class BottomNavItem(val title: String, val icon: ImageVector, val route: String) {
-    object Workouts : BottomNavItem("Workouts", Icons.Filled.FitnessCenter, "workouts")
-    object Settings : BottomNavItem("Settings", Icons.Filled.Settings, "settings")
+    data object Workouts : BottomNavItem("Workouts", Icons.Filled.FitnessCenter, "workouts")
+    data object Settings : BottomNavItem("Settings", Icons.Filled.Settings, "settings")
 }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -15,17 +16,18 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 /**
  * Persistence layer for user preferences backed by Jetpack Preferences DataStore.
  */
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(context: Context) {
+
+    private val appContext = context.applicationContext
 
     companion object {
-        /** Preference key storing the default weight unit (`"lbs"` or `"kg"`). */
-        val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        private val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
     }
 
-    /** Emits the persisted default weight unit, defaulting to `"lbs"` when unset. */
-    val weightUnit: Flow<String> = context.dataStore.data
+    /** Emits the persisted default weight unit, defaulting to [WeightUnits.DEFAULT] when unset. */
+    val weightUnit: Flow<String> = appContext.dataStore.data
         .map { preferences ->
-            preferences[WEIGHT_UNIT] ?: "lbs"
+            preferences[WEIGHT_UNIT] ?: WeightUnits.DEFAULT
         }
 
     /**
@@ -34,7 +36,7 @@ class SettingsRepository(private val context: Context) {
      * @param unit Unit label to save (e.g., `"lbs"` or `"kg"`).
      */
     suspend fun setWeightUnit(unit: String) {
-        context.dataStore.edit { preferences ->
+        appContext.dataStore.edit { preferences ->
             preferences[WEIGHT_UNIT] = unit
         }
     }
