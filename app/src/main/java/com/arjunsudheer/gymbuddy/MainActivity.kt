@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -12,7 +13,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -39,6 +39,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Root composable hosting the bottom navigation bar and destination screens.
+ *
+ * Scopes [SettingsViewModel] here so unit preference changes made in [SettingsScreen] flow
+ * immediately into [WorkoutsScreen].
+ */
 @Composable
 fun MainScreen() {
     val navController = androidx.navigation.compose.rememberNavController()
@@ -54,8 +60,12 @@ fun MainScreen() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = BottomNavItem.Workouts.route, // Default active page
-            modifier = Modifier.padding(innerPadding)
+            startDestination = BottomNavItem.Workouts.route,
+            modifier = Modifier
+                .padding(innerPadding)
+                // Consume insets applied by the outer Scaffold so nested Scaffolds do not
+                // double-pad for system bars or the bottom navigation bar under edge-to-edge.
+                .consumeWindowInsets(innerPadding)
         ) {
             composable(BottomNavItem.Workouts.route) { 
                 WorkoutsScreen(weightUnit = weightUnit) 
@@ -64,13 +74,5 @@ fun MainScreen() {
                 SettingsScreen(viewModel = settingsViewModel)
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun DefaultPreview() {
-    GymbuddyTheme {
-        MainScreen()
     }
 }

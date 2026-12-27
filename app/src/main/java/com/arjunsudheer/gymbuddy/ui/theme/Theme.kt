@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Color
 private val DarkColorScheme = darkColorScheme(
     primary = GymBlue,
     secondary = GymLightBlue,
-    tertiary = Pink80,
     background = DarkBackground,
     surface = DarkSurface,
     onPrimary = Color.White,
@@ -23,7 +22,6 @@ private val DarkColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = GymBlue,
     secondary = GymLightBlue,
-    tertiary = Pink80,
     background = LightBackground,
     surface = LightSurface,
     onPrimary = Color.White,

@@ -1,8 +1,5 @@
 package com.arjunsudheer.gymbuddy.workouts
 
-import android.app.Application
-import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 import io.mockk.coVerify
 import io.mockk.every
@@ -10,10 +7,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -22,20 +17,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestRule
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkoutsViewModelTest {
 
-    @get:Rule
-    var rule: TestRule = InstantTaskExecutorRule()
-
     private val testDispatcher: TestDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var viewModel: WorkoutsViewModel
-    private val application: Application = mockk(relaxed = true)
     private val workoutDao: WorkoutDao = mockk(relaxed = true)
 
     @Before
@@ -47,7 +36,7 @@ class WorkoutsViewModelTest {
             every { workoutDao.getWorkoutsForDay(day) } returns flowOf(emptyList())
         }
         
-        viewModel = WorkoutsViewModel(application, workoutDao)
+        viewModel = WorkoutsViewModel(workoutDao)
     }
 
     @After
@@ -63,7 +52,7 @@ class WorkoutsViewModelTest {
         // selectedDay depends on current time, so we just check it's one of the days
         assertTrue(days.contains(viewModel.selectedDay.value))
         
-        assertNull(viewModel.expandedWorkoutId.value)
+        assertNull(viewModel.workoutToEdit.value)
         assertEquals(false, viewModel.isAddModalVisible.value)
         assertNull(viewModel.workoutToDelete.value)
         assertEquals(false, viewModel.showRestDayConfirmation.value)
@@ -79,15 +68,13 @@ class WorkoutsViewModelTest {
     }
 
     @Test
-    fun `toggleWorkoutExpansion updates expandedWorkoutId`() = runTest {
-        viewModel.toggleWorkoutExpansion(1)
-        assertEquals(1, viewModel.expandedWorkoutId.value)
-        
-        viewModel.toggleWorkoutExpansion(1)
-        assertNull(viewModel.expandedWorkoutId.value)
-        
-        viewModel.toggleWorkoutExpansion(2)
-        assertEquals(2, viewModel.expandedWorkoutId.value)
+    fun `setWorkoutToEdit updates workoutToEdit`() = runTest {
+        val exercise = WeightExercise(1, "Bench", 3, 10, 60, "", "lbs")
+        viewModel.setWorkoutToEdit(exercise)
+        assertEquals(exercise, viewModel.workoutToEdit.value)
+
+        viewModel.setWorkoutToEdit(null)
+        assertNull(viewModel.workoutToEdit.value)
     }
 
     @Test
@@ -122,13 +109,14 @@ class WorkoutsViewModelTest {
     fun `addWorkout calls DAO insert with correct data`() = runTest {
         viewModel.selectDay("Mon")
         
-        viewModel.addWorkout("Squat", "100", "5", "5")
+        viewModel.addWorkout("Squat", "100", "5", "5", "kg")
         
         coVerify {
             workoutDao.insertWorkout(match {
                 it.exerciseName == "Squat" &&
                 it.dayOfWeek == "Monday" &&
                 it.weight == 100 &&
+                it.weightUnit == "kg" &&
                 it.sets == 5 &&
                 it.reps == 5 &&
                 it.type == "WEIGHT"
@@ -222,44 +210,22 @@ class WorkoutsViewModelTest {
         }
     }
 
-    @Test
-    fun `updateWorkout calls DAO insert for RestExercise`() = runTest {
-        viewModel.selectDay("Fri")
-        val exercise = RestExercise(20, "Rest Day")
-        
-        viewModel.updateWorkout(exercise)
-        
-        coVerify {
-            workoutDao.insertWorkout(match {
-                it.id == 20 &&
-                it.dayOfWeek == "Friday" &&
-                it.exerciseName == "Rest Day" &&
-                it.type == "REST"
-            })
-        }
+    @Test(expected = IllegalArgumentException::class)
+    fun `selectDay rejects unknown weekday key`() = runTest {
+        viewModel.selectDay("InvalidDay")
     }
 
     @Test
-    fun `onAddRestDayRequested shows confirmation if workouts exist`() = runTest {
-        // Need to mock getWorkoutsForDay to return a list
+    fun `onAddRestDayRequested shows confirmation if workouts exist without collecting lazy flow`() = runTest {
         every { workoutDao.getWorkoutsForDay("Monday") } returns flowOf(listOf(
             WorkoutEntity(id = 1, dayOfWeek = "Monday", exerciseName = "Bench", type = "WEIGHT")
         ))
-        
-        // Re-create ViewModel to pick up the new flow
-        viewModel = WorkoutsViewModel(application, workoutDao)
+
+        viewModel = WorkoutsViewModel(workoutDao)
         viewModel.selectDay("Mon")
-        
-        // Collect the lazy flow to start it
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.workoutsForSelectedDay.collect {}
-        }
-        
-        // Wait for flow collection
-        advanceUntilIdle()
-        
+
         viewModel.onAddRestDayRequested()
-        
+
         assertEquals(true, viewModel.showRestDayConfirmation.value)
         coVerify(exactly = 0) { workoutDao.deleteAllWorkoutsForDay(any()) }
     }

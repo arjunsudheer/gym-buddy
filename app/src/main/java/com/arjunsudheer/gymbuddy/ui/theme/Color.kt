@@ -2,8 +2,6 @@ package com.arjunsudheer.gymbuddy.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Pink80 = Color(0xFFEFB8C8)
-
 val GymBlue = Color(0xFF2196F3)
 val GymLightBlue = Color(0xFF03A9F4)
 val DarkBackground = Color(0xFF000000)

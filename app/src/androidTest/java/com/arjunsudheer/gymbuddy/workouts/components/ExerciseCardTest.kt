@@ -3,6 +3,7 @@ package com.arjunsudheer.gymbuddy.workouts.components
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.arjunsudheer.gymbuddy.ui.theme.GymbuddyTheme
+import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
 import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
 import org.junit.Rule
 import org.junit.Test
@@ -14,36 +15,30 @@ class ExerciseCardTest {
 
     @Test
     fun weightExerciseCard_displaysLbs_whenUnitIsLbs() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
-        
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "lbs")
+
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
-                    isExpanded = false,
-                    weightUnit = "lbs",
-                    onToggleExpand = {},
-                    onUpdate = {}
+                    onClick = {}
                 )
             }
         }
 
-        // Summary text: "60 lbs • 3 sets • 10 reps"
+        composeTestRule.onNodeWithText("Bench Press").assertIsDisplayed()
         composeTestRule.onNodeWithText("60 lbs • 3 sets • 10 reps").assertIsDisplayed()
     }
 
     @Test
     fun weightExerciseCard_displaysKg_whenUnitIsKg() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
-        
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "", weightUnit = "kg")
+
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
-                    isExpanded = false,
-                    weightUnit = "kg",
-                    onToggleExpand = {},
-                    onUpdate = {}
+                    onClick = {}
                 )
             }
         }
@@ -52,47 +47,32 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun weightExerciseCard_expanded_showsUnitInLabel() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
-        
+    fun weightExerciseCard_displaysNotes_andInvokesOnClick() {
+        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "Pause reps", weightUnit = "kg")
+        var clicked = false
+
         composeTestRule.setContent {
             GymbuddyTheme {
                 WeightExerciseCard(
                     workout = exercise,
-                    isExpanded = true,
-                    weightUnit = "kg",
-                    onToggleExpand = {},
-                    onUpdate = {}
+                    onClick = { clicked = true }
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Weight (kg)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pause reps").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bench Press").performClick()
+        assert(clicked)
     }
 
     @Test
-    fun weightExerciseCard_expanded_allowsEditingName() {
-        val exercise = WeightExercise(1, "Bench Press", 3, 10, 60, "")
-        
+    fun restExerciseCard_displaysRestDay() {
         composeTestRule.setContent {
             GymbuddyTheme {
-                WeightExerciseCard(
-                    workout = exercise,
-                    isExpanded = true,
-                    weightUnit = "lbs",
-                    onToggleExpand = {},
-                    onUpdate = {}
-                )
+                RestExerciseCard(exercise = RestExercise(id = 1))
             }
         }
 
-        // Check if the editable name field label is present
-        composeTestRule.onNodeWithText("Exercise Name").assertIsDisplayed()
-        // Check if the text "Bench Press" appears in the editable field
-        // We use useUnmergedTree = true if needed, or just be specific.
-        // Since there are two "Bench Press" nodes, we filter for the editable one.
-        composeTestRule.onAllNodesWithText("Bench Press")
-            .filter(hasSetTextAction())
-            .assertCountEquals(1)
+        composeTestRule.onNodeWithText("Rest Day").assertIsDisplayed()
     }
 }

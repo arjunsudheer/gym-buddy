@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "com.arjunsudheer.gymbuddy"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.arjunsudheer.gymbuddy"
@@ -39,14 +43,66 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
+    }
+
+    lint {
+        abortOnError = true
+        // Explicit list of built-in checks bundled with Compose, Activity Compose,
+        // Material 3, and Navigation Compose dependencies. Using `error +=` fails the
+        // build on Compose issues without failing on unrelated resource warnings
+        // (such as MonochromeLauncherIcon).
+        val composeLintChecks = setOf(
+            // Activity Compose
+            "ContextCastToActivity",
+            "LaunchDuringComposition",
+            // Animation
+            "ArcAnimationSpecTypeIssue",
+            "DisallowLookaheadAnimationVisualDebug",
+            "UnusedContentLambdaTargetStateParameter",
+            "UnusedCrossfadeTargetStateParameter",
+            "UnusedTransitionTargetStateParameter",
+            // Foundation
+            "TextFieldBufferInternalAppend",
+            "UnusedBoxWithConstraintsScope",
+            // Material 3
+            "UsingMaterialAndMaterial3Libraries",
+            // Runtime
+            "ComposableLambdaParameterNaming",
+            "ComposableLambdaParameterPosition",
+            "ComposableNaming",
+            "CompositionLocalNaming",
+            "CoroutineCreationDuringComposition",
+            "FlowOperatorInvokedInComposition",
+            "FrequentlyChangedStateReadInComposition",
+            "FrequentlyChangingValue",
+            "MutableCollectionMutableState",
+            "ProduceStateDoesNotAssignValue",
+            "RememberInComposition",
+            "RememberReturnType",
+            "StateFlowValueCalledInComposition",
+            "UnrememberedAnimatable",
+            "UnrememberedMutableState",
+            // UI
+            "ModifierFactoryExtensionFunction",
+            "ModifierFactoryReturnType",
+            "ModifierFactoryUnreferencedReceiver",
+            "ModifierNodeInspectableProperties",
+            "ModifierParameter",
+            "MultipleAwaitPointerEventScopes",
+            "NonObservableLocale",
+            "SuspiciousModifierThen",
+            "UnnecessaryComposedModifier",
+            // Navigation Compose
+            "ComposableDestinationInComposeScope",
+            "ComposableNavGraphInComposeScope",
+            "UnrememberedGetBackStackEntry",
+        )
+        enable += composeLintChecks
+        error += composeLintChecks
     }
 }
 
 kotlin {
-    compilerOptions {
-        optIn.add("kotlin.RequiresOptIn")
-    }
     jvmToolchain(21)
 }
 
@@ -77,16 +133,12 @@ dependencies {
     implementation(libs.androidx.room.ktx) // For coroutines support
     // Lifecycle
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    // For collectAsState
-    implementation(libs.androidx.lifecycle.common.java8)
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.turbine)
-    testImplementation(libs.androidx.core.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core.ktx)
 }

@@ -29,10 +29,12 @@ class SettingsUITest {
         }
 
         composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default Weight Unit").assertIsDisplayed()
         composeTestRule.onNodeWithText("lbs").assertIsDisplayed()
-        composeTestRule.onNodeWithText("kg").assertIsDisplayed()
 
-        // Test clicking kg
+        // Open dropdown and select kg
+        composeTestRule.onNodeWithText("lbs").performClick()
+        composeTestRule.onNodeWithText("kg").assertIsDisplayed()
         composeTestRule.onNodeWithText("kg").performClick()
         verify { viewModel.setWeightUnit("kg") }
     }

@@ -1,6 +1,5 @@
 package com.arjunsudheer.gymbuddy.workouts
 
-import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,12 +14,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,18 +40,25 @@ import com.arjunsudheer.gymbuddy.workouts.components.DeleteConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.RestDayConfirmationDialog
 import com.arjunsudheer.gymbuddy.workouts.components.WorkoutCard
 import com.arjunsudheer.gymbuddy.workouts.models.RestExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeightExercise
+import com.arjunsudheer.gymbuddy.workouts.models.WeightUnits
 
+/**
+ * Main screen displaying the selected day's workouts, swipe-to-delete actions, and add/edit dialogs.
+ *
+ * @param weightUnit Global default unit (`"lbs"` or `"kg"`) applied when creating new exercises.
+ */
 @Composable
 fun WorkoutsScreen(
     modifier: Modifier = Modifier,
-    weightUnit: String = "lbs",
+    weightUnit: String = WeightUnits.DEFAULT,
     viewModel: WorkoutsViewModel = viewModel(
-        factory = WorkoutsViewModelFactory(LocalContext.current.applicationContext as Application)
+        factory = WorkoutsViewModelFactory(LocalContext.current)
     )
 ) {
     val workouts by viewModel.workoutsForSelectedDay.collectAsState()
     val selectedDay by viewModel.selectedDay.collectAsState()
-    val expandedId by viewModel.expandedWorkoutId.collectAsState()
+    val workoutToEdit by viewModel.workoutToEdit.collectAsState()
     val isAddVisible by viewModel.isAddModalVisible.collectAsState()
     val workoutToDelete by viewModel.workoutToDelete.collectAsState()
     val showRestDayConfirmation by viewModel.showRestDayConfirmation.collectAsState()
@@ -58,14 +66,14 @@ fun WorkoutsScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = { viewModel.showAddModal(true) },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add Workout") },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.Black,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Exercise")
-            }
+            )
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
@@ -76,71 +84,116 @@ fun WorkoutsScreen(
                 onDaySelected = { viewModel.selectDay(it) }
             )
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item { Spacer(modifier = Modifier.height(8.dp)) }
-                items(workouts, key = { it.id }) { workout ->
-                    val dismissState = rememberSwipeToDismissBoxState()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    LaunchedEffect(dismissState.currentValue) {
-                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            viewModel.confirmDeleteWorkout(workout)
-                            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                        }
-                    }
+            if (workouts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No Scheduled Workouts",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item { Spacer(modifier = Modifier.height(8.dp)) }
+                    // Stable keys preserve per-item SwipeToDismissBox state across list updates.
+                    items(workouts, key = { it.id }) { workout ->
+                        val dismissState = rememberSwipeToDismissBoxState()
 
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = false,
-                        backgroundContent = {
-                            val color = if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                                MaterialTheme.colorScheme.error
-                            } else Color.Transparent
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(color)
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.CenterEnd
-                            ) {
-                                if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = "Delete",
-                                        tint = Color.White
-                                    )
-                                }
+                        LaunchedEffect(dismissState.currentValue) {
+                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                viewModel.confirmDeleteWorkout(workout)
+                                // Snap back immediately so the card is not stuck off-screen if the
+                                // user cancels the confirmation dialog.
+                                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                             }
                         }
-                    ) {
-                        WorkoutCard(
-                            exercise = workout,
-                            isExpanded = expandedId == workout.id,
-                            weightUnit = weightUnit,
-                            onToggleExpand = { viewModel.toggleWorkoutExpansion(workout.id) },
-                            onUpdate = { viewModel.updateWorkout(it) }
-                        )
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            backgroundContent = {
+                                val color = if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                                    MaterialTheme.colorScheme.error
+                                } else Color.Transparent
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(color)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = "Delete",
+                                            tint = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            WorkoutCard(
+                                exercise = workout,
+                                onClick = {
+                                    // Rest-day cards have no editable fields.
+                                    if (workout is WeightExercise) {
+                                        viewModel.setWorkoutToEdit(workout)
+                                    }
+                                }
+                            )
+                        }
                     }
+                    // Trailing space lets the final card scroll clear of the floating action button.
+                    item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
-                item { Spacer(modifier = Modifier.height(80.dp)) } // Space for FAB
             }
         }
     }
 
-    if (isAddVisible) {
+    if (isAddVisible || workoutToEdit != null) {
+        val editing = workoutToEdit
         val isRestDay = workouts.any { it is RestExercise }
         AddExerciseModal(
-            isRestDay = isRestDay,
-            weightUnit = weightUnit,
-            onDismiss = { viewModel.showAddModal(false) },
-            onSave = { name, weight, sets, reps ->
-                viewModel.addWorkout(name, weight, sets, reps)
+            // Rest-day restriction applies only when adding a new entry, not editing an existing one.
+            isRestDay = editing == null && isRestDay,
+            // Preserve the exercise's saved unit when editing instead of overriding with the global default.
+            weightUnit = editing?.weightUnit ?: weightUnit,
+            exerciseToEdit = editing,
+            onDismiss = {
+                viewModel.showAddModal(false)
+                viewModel.setWorkoutToEdit(null)
+            },
+            onSave = { name, weight, sets, reps, unit, notes ->
+                if (editing != null) {
+                    viewModel.updateWorkout(
+                        editing.copy(
+                            name = name,
+                            // Keep previous values if a field cannot be parsed as an integer.
+                            weight = (weight.toIntOrNull() ?: editing.weight).coerceAtLeast(0),
+                            weightUnit = unit,
+                            sets = (sets.toIntOrNull() ?: editing.sets).coerceAtLeast(0),
+                            reps = (reps.toIntOrNull() ?: editing.reps).coerceAtLeast(0),
+                            notes = notes
+                        )
+                    )
+                    viewModel.setWorkoutToEdit(null)
+                } else {
+                    viewModel.addWorkout(name, weight, sets, reps, unit, notes)
+                }
             },
             onAddRestDay = {
                 viewModel.onAddRestDayRequested()
